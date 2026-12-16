@@ -7,9 +7,9 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-  /* Ruang untuk home indicator iPhone (aktif berkat viewport-fit=cover di index.html) */
-  padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+  height: var(--bottom-nav-total);
+  /* Ruang untuk home indicator iPhone (lihat --nav-safe-bottom di global.css) */
+  padding: 0 max(4px, env(safe-area-inset-right, 0px)) var(--nav-safe-bottom) max(4px, env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
   backdrop-filter: saturate(180%) blur(16px);

@@ -83,6 +83,10 @@
   /* --- Layout --- */
   --sidebar-width: 248px;
   --bottom-nav-height: 68px;
+  /* Ruang tambahan di bawah nav bar untuk home indicator iPhone. Tidak memakai seluruh
+     area aman (34px) karena label nav sudah punya jarak sendiri; 0 di perangkat lain. */
+  --nav-safe-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 16px);
+  --bottom-nav-total: calc(var(--bottom-nav-height) + var(--nav-safe-bottom));
   --mobile-topbar-height: 56px;
   --content-max-width: 1200px;
 
@@ -578,7 +582,7 @@ textarea.ui-input { height: auto; min-height: 80px; padding: 10px 12px; resize: 
     width: 100%;
   }
   .app-content {
-    padding: 16px 16px calc(var(--bottom-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 16px calc(var(--bottom-nav-total) + 24px);
     /* iPhone miring: jangan tertutup notch */
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));

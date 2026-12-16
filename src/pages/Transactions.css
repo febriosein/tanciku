@@ -395,7 +395,7 @@
   .trx-bulk-bar {
     left: 16px;
     right: 16px;
-    bottom: calc(var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bottom-nav-total) + 12px);
     margin-left: 0;
     justify-content: space-between;
     transform: none;

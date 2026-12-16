@@ -420,13 +420,13 @@
 
 @media (max-width: 768px) {
   .assistant {
-    min-height: calc(100dvh - var(--mobile-topbar-height) - var(--bottom-nav-height) - 40px);
+    min-height: calc(100dvh - var(--mobile-topbar-height) - env(safe-area-inset-top, 0px) - var(--bottom-nav-total) - 40px);
   }
 
   /* Kolom pesan menempel langsung di atas nav bar dan menyatu dengannya:
      lebar penuh, latar sama dengan nav, dan menutup padding bawah halaman (24px) */
   .assistant__composer-wrap {
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    bottom: var(--bottom-nav-total);
     margin: 0 -16px -24px;
     padding: 8px 12px;
     background: var(--color-surface);
