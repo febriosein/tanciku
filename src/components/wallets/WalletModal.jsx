@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
 import { useToast } from '../../context/ToastContext';
 import { WALLET_ICONS, WALLET_COLORS } from '../../utils/wallets';
+import { parsePastedAmount } from '../../utils/amountInput';
 import Modal from '../ui/Modal';
 import './WalletModal.css';
 
@@ -34,6 +35,15 @@ const WalletModal = ({ isOpen, onClose, wallet = null }) => {
     }
     setError('');
   }, [wallet, isOpen]);
+
+  // Tempel nominal format bank ("1.500.000,00") → 1500000, bukan 150000000
+  const handleAmountPaste = (e) => {
+    const amount = parsePastedAmount(e.clipboardData?.getData('text'));
+    if (amount === null) return;
+    e.preventDefault();
+    setForm((f) => ({ ...f, initialBalance: amount }));
+    if (error) setError('');
+  };
 
   const handleAmountChange = (e) => {
     const raw = e.target.value.replace(/\D/g, '');
@@ -130,6 +140,7 @@ const WalletModal = ({ isOpen, onClose, wallet = null }) => {
               placeholder="0"
               value={formatDisplayAmount(form.initialBalance)}
               onChange={handleAmountChange}
+              onPaste={handleAmountPaste}
             />
           </div>
         </div>

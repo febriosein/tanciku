@@ -599,3 +599,21 @@ textarea.ui-input { height: auto; min-height: 80px; padding: 10px 12px; resize: 
     scroll-behavior: auto !important;
   }
 }
+
+/* Layar sentuh: kolom isian minimal 16px, supaya Safari iPhone tidak memperbesar halaman
+   saat kolom disentuh. Dengan ini zoom dua jari boleh diaktifkan kembali (aksesibilitas;
+   lihat meta viewport di index.html). */
+@media (pointer: coarse) {
+  .ui-input,
+  .ui-select,
+  .ai-composer__input,
+  .onboarding-input,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Ketuk dua kali tidak memperbesar tombol/kartu (zoom dua jari tetap bisa) */
+html {
+  touch-action: manipulation;
+}

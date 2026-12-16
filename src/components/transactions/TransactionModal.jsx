@@ -5,6 +5,7 @@ import { CATEGORIES } from '../../utils/categories';
 import { todayISO, parseISODate } from '../../utils/formatDate';
 import { matchesPeriod, monthLabelOf } from '../../utils/period';
 import { evaluateMathExpression, isMathExpression } from '../../utils/calculator';
+import { parsePastedAmount } from '../../utils/amountInput';
 import Modal from '../ui/Modal';
 import AiQuickFill from '../ai/AiQuickFill';
 import { useNavigate } from 'react-router-dom';
@@ -111,6 +112,15 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
   const handleTypeChange = (type) => {
     if (type === form.type) return;
     update({ type, category: type === 'income' ? 'salary' : 'food' });
+  };
+
+  // Tempel nominal format bank ("Rp150.000,00") → 150000, bukan 15000000
+  const handleAmountPaste = (e) => {
+    const amount = parsePastedAmount(e.clipboardData?.getData('text'));
+    if (amount === null) return;
+    e.preventDefault();
+    update({ amount });
+    if (error) setError('');
   };
 
   const handleAmountChange = (e) => {
@@ -255,6 +265,7 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
             placeholder="0"
             value={formatDisplayAmount(form.amount)}
             onChange={handleAmountChange}
+            onPaste={handleAmountPaste}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
@@ -461,11 +472,15 @@ const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false })
   const toast = useToast();
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
+  // Tampilan (sheet mobile vs modal desktop) hanya ditentukan saat form DIBUKA. Memutar HP ke
+  // landscape (iPhone 12–16 lebih dari 768px) tidak boleh mengganti tampilan dan menghapus isian.
   useEffect(() => {
+    if (isOpen) return undefined;
+    setIsMobile(window.innerWidth < 768);
     const handler = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handler);
     return () => window.removeEventListener('resize', handler);
-  }, []);
+  }, [isOpen]);
 
   const handleSubmit = (payload) => {
     const isUpdate = transaction && !isDuplicate;

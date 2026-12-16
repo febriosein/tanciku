@@ -13,6 +13,7 @@ import {
   newItemId,
   toolMessage,
   stripImages,
+  UNSENT_PHOTO_NOTE,
   repairApi,
   trimApi,
   loadChat,
@@ -104,7 +105,6 @@ const AssistantProvider = ({ children }) => {
         });
         // Dihentikan tepat saat jawaban tiba: jangan diproses
         if (controller.signal.aborted) throw Object.assign(new Error('Dibatalkan.'), { code: 'aborted' });
-        imagesRead = true;
 
         const toolCalls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).filter(
           (tc) => tc?.id && tc.function?.name
@@ -117,6 +117,7 @@ const AssistantProvider = ({ children }) => {
           pushItem({ role: 'error', text: 'AI tidak memberi jawaban. Coba lagi.' });
           return;
         }
+        imagesRead = true; // AI benar-benar menjawab: foto sudah terbaca
 
         appendApi({
           role: 'assistant',
@@ -184,6 +185,8 @@ const AssistantProvider = ({ children }) => {
       });
     } catch (error) {
       if (error?.code !== 'aborted') pushItem({ role: 'error', text: error?.message || 'Terjadi kesalahan.' });
+      // Foto terlalu besar tidak akan pernah lolos: jangan dikirim ulang
+      if (error?.code === 'too_large') apiRef.current = stripImages(apiRef.current, UNSENT_PHOTO_NOTE);
       else if (!controller.silent) pushItem({ role: 'notice', text: 'Dihentikan.' });
     } finally {
       if (abortRef.current === controller) {
@@ -249,13 +252,20 @@ const AssistantProvider = ({ children }) => {
       const undos = undoRef.current.get(itemId);
       if (!undos) return;
       undoRef.current.delete(itemId);
+      // Tiap fungsi urungkan mengembalikan jumlah perubahan yang benar-benar dikembalikan
+      // (0 bila datanya sudah diubah lagi oleh pengguna/aksi lain sesudahnya)
+      let restored = 0;
       [...undos].reverse().forEach((fn) => {
         try {
-          fn();
+          restored += Number(fn()) || 0;
         } catch (error) {
           console.error(error);
         }
       });
+      if (!restored) {
+        updateItem(itemId, { status: 'stale' });
+        return;
+      }
       updateItem(itemId, { status: 'undone' });
       notesRef.current.push('Pengguna mengurungkan perubahan yang kamu buat sebelumnya; data sudah kembali seperti semula.');
     },
@@ -324,7 +334,9 @@ const AssistantProvider = ({ children }) => {
       }
 
       pushItem({ role: 'user', text: clean || 'Foto struk', thumb });
-      apiRef.current = repairApi(trimApi(apiRef.current));
+      // Foto lama yang belum sempat terbaca tidak ikut dikirim lagi bersama pesan baru
+      // (hanya pesan terakhir yang boleh membawa foto, untuk "Coba lagi")
+      apiRef.current = repairApi(trimApi(stripImages(apiRef.current, UNSENT_PHOTO_NOTE)));
       appendApi({ role: 'user', content });
       runLoop(controller);
       return true;

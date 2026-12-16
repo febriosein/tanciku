@@ -31,6 +31,21 @@ export const formatDateShort = (dateStr) => {
   });
 };
 
+// Label rentang tanggal kustom. Tahun ditulis bila rentangnya bukan di tahun berjalan,
+// dan tanggal yang dikosongkan berarti "sejak awal" / "sampai sekarang":
+//   "3 – 16 Des", "16 Des 2025 – 16 Des 2026", "Sampai 16 Des 2026", "Sejak 1 Jan 2026"
+export const formatRangeLabel = (startDate, endDate) => {
+  const fmt = (iso, withYear) =>
+    parseISODate(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+  if (!startDate && !endDate) return 'Semua waktu';
+  if (!startDate) return `Sampai ${fmt(endDate, true)}`;
+  if (!endDate) return `Sejak ${fmt(startDate, true)}`;
+  if (startDate === endDate) return fmt(startDate, startDate.slice(0, 4) !== String(new Date().getFullYear()));
+  const sameYear = startDate.slice(0, 4) === endDate.slice(0, 4);
+  const thisYear = sameYear && startDate.slice(0, 4) === String(new Date().getFullYear());
+  return `${fmt(startDate, !sameYear)} – ${fmt(endDate, !thisYear)}`;
+};
+
 // Format month label (e.g. "Agustus 2026")
 export const formatMonthLabel = (year, month) => {
   const date = new Date(year, month, 1);

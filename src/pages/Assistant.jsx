@@ -20,6 +20,7 @@ const STATUS = {
   undone: { icon: 'undo', label: 'Diurungkan' },
   failed: { icon: 'error', label: 'Sebagian gagal' },
   expired: { icon: 'schedule', label: 'Kedaluwarsa' },
+  stale: { icon: 'info', label: 'Tidak diurungkan — datanya sudah diubah lagi' },
 };
 
 const ActionCard = ({ item, busy, canUndo, onConfirm, onCancel, onUndo }) => {
@@ -59,7 +60,7 @@ const ActionCard = ({ item, busy, canUndo, onConfirm, onCancel, onUndo }) => {
         </div>
       )}
 
-      {item.status === 'done' && canUndo && (
+      {(item.status === 'done' || item.status === 'failed') && canUndo && (
         <div className="ai-action__buttons">
           <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onUndo}>
             <span className="material-symbols-outlined">undo</span>

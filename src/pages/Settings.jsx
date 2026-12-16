@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Header from '../components/layout/Header';
 import { useTransactions } from '../context/TransactionContext';
 import { useTheme } from '../context/ThemeContext';
@@ -11,6 +11,9 @@ import { exportPDF } from '../utils/exportPDF';
 import { todayISO } from '../utils/formatDate';
 import { getFallbackWallet } from '../utils/wallets';
 import { normalizeTransactions, normalizeWallets, normalizeProfile } from '../utils/sanitize';
+import { readQuarantine, quarantineCount, clearQuarantine, QUARANTINE_EVENT, QUARANTINE_KEY } from '../utils/quarantine';
+import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import './Settings.css';
 
 const Settings = () => {
@@ -33,6 +36,41 @@ const Settings = () => {
   // PWA Install Modal state
   const [installModalOpen, setInstallModalOpen] = useState(false);
 
+  // "Sembunyikan saldo" berlaku juga di halaman ini
+  const [hideBalance] = useHideBalance();
+  const money = (value) => (hideBalance ? HIDDEN_AMOUNT : formatCurrency(value));
+
+  // Data rusak yang disimpan terpisah saat aplikasi dimuat
+  const [quarantine, setQuarantine] = useState(readQuarantine);
+  useEffect(() => {
+    const sync = () => setQuarantine(readQuarantine());
+    window.addEventListener(QUARANTINE_EVENT, sync);
+    return () => window.removeEventListener(QUARANTINE_EVENT, sync);
+  }, []);
+  const brokenCount = quarantineCount(quarantine);
+
+  const downloadJson = (data, filename) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadBroken = () => {
+    if (!quarantine) return;
+    downloadJson(quarantine, `tanciku_data_rusak_${todayISO()}.json`);
+  };
+
+  const handleClearBroken = () => {
+    clearQuarantine();
+    toast.info('Data rusak dihapus');
+  };
+
   const handleSaveProfile = (e) => {
     if (e) e.preventDefault();
     if (!userName.trim()) {
@@ -54,6 +92,10 @@ const Settings = () => {
     setWalletModalOpen(true);
   };
 
+  // Dialog konfirmasi: fokus & tombol Esc
+  const deleteDialogRef = useDialogFocus(Boolean(walletToDelete), () => setWalletToDelete(null));
+  const importDialogRef = useDialogFocus(Boolean(pendingImport), () => setPendingImport(null));
+
   // Dompet tujuan untuk transaksi dari dompet yang akan dihapus
   const deleteTarget = walletToDelete ? getFallbackWallet(wallets, walletToDelete.id) : null;
 
@@ -72,16 +114,7 @@ const Settings = () => {
       wallets,
       transactions,
     };
-    const dataStr = JSON.stringify(backupData, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `tanciku_backup_${todayISO()}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadJson(backupData, `tanciku_backup_${todayISO()}.json`);
 
     toast.success('Backup data JSON berhasil diunduh!');
   };
@@ -111,6 +144,16 @@ const Settings = () => {
       } catch {
         toast.error('File bukan JSON yang valid');
         return;
+      }
+
+      // File "Unduh cadangan data" dari layar error berbentuk { raw: { tanciku_transactions, … } }
+      const emergency = imported?.raw && Array.isArray(imported.raw.tanciku_transactions) ? imported.raw : null;
+      if (emergency) {
+        imported = {
+          transactions: emergency.tanciku_transactions,
+          wallets: emergency.tanciku_wallets,
+          profile: emergency.tanciku_profile,
+        };
       }
 
       const isBackup = imported && !Array.isArray(imported) && Array.isArray(imported.transactions);
@@ -169,6 +212,7 @@ const Settings = () => {
     localStorage.removeItem('tanciku_filter');
     // Riwayat chat AI berisi nominal, catatan & foto struk — ikut dihapus
     localStorage.removeItem('tanciku_ai_chat');
+    localStorage.removeItem(QUARANTINE_KEY);
     // Set profil dengan nama kosong → memicu onboarding saat reload
     localStorage.setItem('tanciku_profile', JSON.stringify({ name: '', currency: 'IDR' }));
 
@@ -293,7 +337,7 @@ const Settings = () => {
           <div className="ui-card settings-card">
             <div className="wallets-total">
               <span className="wallets-total__label">Total saldo</span>
-              <span className="wallets-total__amount ui-amount">{formatCurrency(totalBalance)}</span>
+              <span className="wallets-total__amount ui-amount">{money(totalBalance)}</span>
               <span className="wallets-total__count">{wallets.length} dompet</span>
             </div>
 
@@ -316,11 +360,11 @@ const Settings = () => {
                     </div>
 
                     <span className="wallet-row__sub ui-amount">
-                      Saldo awal {formatCurrency(w.initialBalance || 0)}
+                      Saldo awal {money(w.initialBalance || 0)}
                     </span>
 
-                    <span className={`wallet-row__balance ui-amount ${bal < 0 ? 'text-expense' : ''}`}>
-                      {formatCurrency(bal)}
+                    <span className={`wallet-row__balance ui-amount ${bal < 0 && !hideBalance ? 'text-expense' : ''}`}>
+                      {money(bal)}
                     </span>
 
                     <div className="wallet-row__actions">
@@ -386,6 +430,28 @@ const Settings = () => {
                 />
               </label>
             </div>
+
+            {brokenCount > 0 && (
+              <div className="settings-row">
+                <div className="ui-icon-tile settings-row__icon settings-danger__icon">
+                  <span className="material-symbols-outlined">report</span>
+                </div>
+                <div className="settings-row__text">
+                  <span className="settings-row__label">Data rusak tersimpan</span>
+                  <span className="settings-row__hint">
+                    {brokenCount} data tidak bisa dimuat dan disimpan terpisah — unduh untuk diperiksa
+                  </span>
+                </div>
+                <div className="settings-row__buttons">
+                  <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleDownloadBroken}>
+                    Unduh
+                  </button>
+                  <button type="button" className="ui-btn ui-btn--danger-ghost ui-btn--sm" onClick={handleClearBroken}>
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="settings-row">
               <div className="ui-icon-tile settings-row__icon">
@@ -514,7 +580,7 @@ const Settings = () => {
             if (e.target === e.currentTarget) setWalletToDelete(null);
           }}
         >
-          <div className="confirm-dialog">
+          <div className="confirm-dialog" ref={deleteDialogRef}>
             <div className="confirm-dialog__icon">
               <span className="material-symbols-outlined">delete</span>
             </div>
@@ -557,7 +623,7 @@ const Settings = () => {
             if (e.target === e.currentTarget) setPendingImport(null);
           }}
         >
-          <div className="confirm-dialog">
+          <div className="confirm-dialog" ref={importDialogRef}>
             <div className="confirm-dialog__icon confirm-dialog__icon--neutral">
               <span className="material-symbols-outlined">upload</span>
             </div>

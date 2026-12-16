@@ -7,6 +7,7 @@ import MobileTopBar from './components/layout/MobileTopBar';
 import Sidebar from './components/layout/Sidebar';
 import BottomNav from './components/layout/BottomNav';
 import OfflineBanner from './components/ui/OfflineBanner';
+import DataLoadNotice from './components/ui/DataLoadNotice';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Statistics from './pages/Statistics';
@@ -53,6 +54,7 @@ const AppContent = () => {
             <AssistantProvider>
             <div className="app-shell">
               <OfflineBanner />
+              <DataLoadNotice />
               <MobileTopBar />
               
               {/* Sidebar hanya untuk desktop; di mobile navigasi ada di nav bar bawah */}

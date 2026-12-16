@@ -1,5 +1,5 @@
 // Naikkan versi ini setiap strategi cache berubah: cache lama dihapus saat activate
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = `tanciku-pwa-${CACHE_VERSION}`;
 const STATIC_CACHE = `tanciku-static-${CACHE_VERSION}`;
 const FONT_CACHE = `tanciku-fonts-${CACHE_VERSION}`;
@@ -7,6 +7,10 @@ const CURRENT_CACHES = [CACHE_NAME, STATIC_CACHE, FONT_CACHE];
 
 // Jumlah maksimal entri aset statis; yang paling lama disimpan dibuang lebih dulu
 const STATIC_CACHE_LIMIT = 60;
+
+// File milik aplikasi sendiri dicocokkan tanpa memperhatikan header Vary: file yang disimpan saat
+// install (tanpa header Origin) tetap harus cocok dengan permintaan halaman (yang membawa Origin)
+const MATCH = { ignoreVary: true };
 
 // Kunci app shell: selalu berisi index.html terbaru yang berhasil diambil dari jaringan
 const APP_SHELL = '/index.html';
@@ -24,12 +28,56 @@ const CORE_ASSETS = [
   '/icon-maskable-512.png'
 ];
 
-// Install Event: pre-cache core shell assets (langsung dari jaringan, bukan cache HTTP)
+// File JS/CSS hasil build (namanya berubah tiap rilis) — daftarnya dibuat saat build
+// (vite.config.js → /precache-manifest.json). Tanpa ini, kunjungan pertama memuat aplikasi
+// SEBELUM service worker aktif, sehingga membuka offline setelahnya hanya menampilkan layar putih.
+const precacheBuild = async () => {
+  try {
+    const res = await fetch('/precache-manifest.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { files } = await res.json();
+    if (!Array.isArray(files)) return;
+    const cache = await caches.open(STATIC_CACHE);
+    await Promise.all(files.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})));
+  } catch {
+    // tetap lanjut: aset juga tersimpan saat dipakai (stale-while-revalidate)
+  }
+};
+
+// Font & ikon Google: CSS-nya disimpan beserta file font yang dirujuknya, supaya saat offline
+// ikon tidak berubah jadi tulisan (mis. "home") di kunjungan pertama
+const FONT_CSS = [
+  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+  'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap',
+];
+const precacheFonts = async () => {
+  try {
+    const cache = await caches.open(FONT_CACHE);
+    await Promise.all(FONT_CSS.map(async (cssUrl) => {
+      const res = await fetch(cssUrl, { mode: 'cors' });
+      if (!res.ok) return;
+      await cache.put(cssUrl, res.clone());
+      const css = await res.text();
+      const fontUrls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com[^)]+)\)/g)].map((m) => m[1]);
+      await Promise.all(fontUrls.map(async (fontUrl) => {
+        if (await cache.match(fontUrl)) return;
+        const font = await fetch(fontUrl, { mode: 'cors' });
+        if (font.ok) await cache.put(fontUrl, font);
+      }));
+    }));
+  } catch {
+    // font cadangan tetap dipakai bila gagal
+  }
+};
+
+// Install Event: pre-cache app shell + file build + font (langsung dari jaringan, bukan cache HTTP)
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' })))),
+      precacheBuild(),
+      precacheFonts(),
+    ]).then(() => self.skipWaiting())
   );
 });
 
@@ -68,7 +116,8 @@ const trimCache = async (cacheName, maxEntries) => {
 // 1. Google Fonts & Material Symbols (Cache-First)
 const handleFont = async (event) => {
   const cache = await caches.open(FONT_CACHE);
-  const cached = await cache.match(event.request);
+  // ignoreVary: font yang disimpan saat install tetap cocok walau header permintaannya beda
+  const cached = await cache.match(event.request, { ignoreVary: true });
   if (cached) return cached;
 
   const response = await fetch(event.request);
@@ -97,7 +146,7 @@ const handleNavigation = async (event) => {
     }
     return response;
   } catch (err) {
-    const cached = (await caches.match(APP_SHELL)) || (await caches.match('/'));
+    const cached = (await caches.match(APP_SHELL, MATCH)) || (await caches.match('/', MATCH));
     if (cached) return withoutRedirect(cached);
     throw err;
   }
@@ -106,7 +155,7 @@ const handleNavigation = async (event) => {
 // 3. Static JS / CSS / Media Assets (Stale-While-Revalidate, dibatasi jumlahnya)
 const handleStatic = async (event) => {
   const cache = await caches.open(STATIC_CACHE);
-  const cached = await cache.match(event.request);
+  const cached = await cache.match(event.request, MATCH);
 
   const network = fetch(event.request).then((response) => {
     if (response.status === 200 && response.type === 'basic') {
@@ -141,7 +190,7 @@ const handleDefault = async (event) => {
     }
     return response;
   } catch (err) {
-    const cached = await caches.match(event.request);
+    const cached = await caches.match(event.request, MATCH);
     if (cached) return cached;
     throw err;
   }

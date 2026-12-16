@@ -178,20 +178,25 @@ const TransactionItem = ({
         )}
       </div>
 
-      <TransactionModal
-        isOpen={isEditing}
-        onClose={() => setIsEditing(false)}
-        transaction={transaction}
-      />
+      {/* Modal hanya dipasang saat dibuka: daftar ribuan transaksi tetap ringan */}
+      {isEditing && (
+        <TransactionModal
+          isOpen
+          onClose={() => setIsEditing(false)}
+          transaction={transaction}
+        />
+      )}
 
-      <TransactionDetailModal
-        isOpen={showDetail}
-        onClose={() => setShowDetail(false)}
-        transaction={transaction}
-        onEdit={() => setIsEditing(true)}
-        onDuplicate={onDuplicate}
-        onDelete={handleDelete}
-      />
+      {showDetail && (
+        <TransactionDetailModal
+          isOpen
+          onClose={() => setShowDetail(false)}
+          transaction={transaction}
+          onEdit={() => setIsEditing(true)}
+          onDuplicate={onDuplicate}
+          onDelete={handleDelete}
+        />
+      )}
     </>
   );
 };

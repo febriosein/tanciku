@@ -245,6 +245,9 @@ export const createExecutor = (api) => {
         for (const t of list) {
           const draft = toDraft(t, { wallets });
           if (!draft) return fail('Ada transaksi yang tidak valid (periksa nominal dan jenisnya).');
+          if (present(t?.date) && !parseLooseDate(t.date)) {
+            return fail(`Tanggal “${t.date}” tidak valid (pakai YYYY-MM-DD).`);
+          }
           if (present(t?.wallet) && !resolveWallet(t.wallet, wallets)) {
             return fail(`Dompet “${t.wallet}” tidak ditemukan. Pakai id dari get_wallets.`);
           }
@@ -269,7 +272,12 @@ export const createExecutor = (api) => {
             final.forEach((t) => api.dispatch({ type: 'ADD_TRANSACTION', payload: t }));
             return {
               result: { ok: true, added: final },
-              undo: () => api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: final.map((t) => t.id) }),
+              undo: () => {
+                const ids = new Set(final.map((t) => t.id));
+                const existing = latest().transactions.filter((t) => ids.has(t.id)).length;
+                if (existing) api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: [...ids] });
+                return existing;
+              },
             };
           },
         };
@@ -360,7 +368,7 @@ export const createExecutor = (api) => {
                 before[k] = fieldOf(cur, k);
               });
               api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: p.id, ...patch } });
-              applied.push({ id: p.id, patch, before, after: { ...cur, ...patch } });
+              applied.push({ id: p.id, patch, before, prevCategory: cur.category, after: { ...cur, ...patch } });
             });
             if (!applied.length) throw new Error('Transaksi yang mau diubah sudah tidak ada.');
             return {
@@ -371,6 +379,7 @@ export const createExecutor = (api) => {
               },
               undo: () => {
                 const fresh = latest();
+                let count = 0;
                 applied.forEach((a) => {
                   const cur = fresh.transactions.find((t) => t.id === a.id);
                   if (!cur) return;
@@ -380,8 +389,21 @@ export const createExecutor = (api) => {
                     if (k === 'wallet' && !fresh.wallets.some((w) => w.id === a.before.wallet)) return;
                     restore[k] = a.before[k];
                   });
-                  if (Object.keys(restore).length) api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: a.id, ...restore } });
+                  if (!Object.keys(restore).length) return;
+                  // Jenis dikembalikan tapi kategorinya sudah diubah pengguna: jaga agar kategori
+                  // tetap cocok dengan jenisnya (pengeluaran tidak boleh berkategori "Gaji")
+                  const type = restore.type ?? cur.type;
+                  const category = restore.category ?? cur.category;
+                  const allowed = type === 'income' ? INCOME_CATEGORY_IDS : EXPENSE_CATEGORY_IDS;
+                  if (!allowed.includes(category)) {
+                    restore.category = allowed.includes(a.prevCategory)
+                      ? a.prevCategory
+                      : type === 'income' ? 'other_income' : 'other_expense';
+                  }
+                  api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: a.id, ...restore } });
+                  count += 1;
                 });
+                return count;
               },
             };
           },
@@ -411,10 +433,12 @@ export const createExecutor = (api) => {
               undo: () => {
                 const fresh = latest();
                 const fallback = defaultWalletId(fresh.wallets);
-                [...removed].reverse().forEach((t) => {
+                const back = [...removed].reverse().filter((t) => !fresh.transactions.some((x) => x.id === t.id));
+                back.forEach((t) => {
                   const walletExists = fresh.wallets.some((w) => w.id === (t.wallet || 'cash'));
                   api.dispatch({ type: 'RESTORE_TRANSACTION', payload: walletExists ? t : { ...t, wallet: fallback } });
                 });
+                return back.length;
               },
             };
           },
@@ -441,7 +465,9 @@ export const createExecutor = (api) => {
             return {
               result: { ok: true, wallet: { id, label, initial_balance: initial } },
               undo: () => {
-                if (latest().wallets.some((w) => w.id === id)) api.dispatch({ type: 'DELETE_WALLET', payload: id });
+                if (!latest().wallets.some((w) => w.id === id)) return 0;
+                api.dispatch({ type: 'DELETE_WALLET', payload: id });
+                return 1;
               },
             };
           },
@@ -479,13 +505,15 @@ export const createExecutor = (api) => {
               result: { ok: true, wallet: { id: next.id, label: next.label, initial_balance: next.initialBalance || 0 } },
               undo: () => {
                 const w = latest().wallets.find((x) => x.id === prev.id);
-                if (!w) return;
+                if (!w) return 0;
                 const restore = {};
                 if ('label' in patch && w.label === patch.label) restore.label = before.label;
                 if ('initialBalance' in patch && (w.initialBalance || 0) === patch.initialBalance) {
                   restore.initialBalance = before.initialBalance;
                 }
-                if (Object.keys(restore).length) api.dispatch({ type: 'UPDATE_WALLET', payload: { ...cleanWallet(w), ...restore } });
+                if (!Object.keys(restore).length) return 0;
+                api.dispatch({ type: 'UPDATE_WALLET', payload: { ...cleanWallet(w), ...restore } });
+                return Object.keys(restore).length;
               },
             };
           },
@@ -524,16 +552,20 @@ export const createExecutor = (api) => {
               // lalu transaksinya dipindah balik bila masih berada di dompet pengganti
               undo: () => {
                 const fresh = latest();
+                let count = 0;
                 if (!fresh.wallets.some((w) => w.id === snapshot.id)) {
                   const list = fresh.wallets.map(cleanWallet);
                   list.splice(Math.min(index, list.length), 0, snapshot);
                   api.dispatch({ type: 'SET_WALLETS', payload: list });
+                  count += 1;
                 }
                 fresh.transactions.forEach((t) => {
                   if (moved.has(t.id) && (t.wallet || 'cash') === fallback.id) {
                     api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: t.id, wallet: snapshot.id } });
+                    count += 1;
                   }
                 });
+                return count;
               },
             };
           },

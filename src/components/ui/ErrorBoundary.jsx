@@ -1,7 +1,8 @@
 import React from 'react';
 import './ErrorBoundary.css';
 
-const DATA_KEYS = ['tanciku_transactions', 'tanciku_wallets', 'tanciku_profile'];
+// tanciku_rusak = data rusak yang disimpan terpisah saat dimuat (ikut dicadangkan)
+const DATA_KEYS = ['tanciku_transactions', 'tanciku_wallets', 'tanciku_profile', 'tanciku_rusak'];
 
 // Unduh data mentah apa adanya, supaya tidak ada yang hilang walau aplikasi error
 const downloadRawBackup = () => {

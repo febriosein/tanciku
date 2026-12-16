@@ -5,11 +5,12 @@ import TransactionList from '../components/transactions/TransactionList';
 import TransactionModal from '../components/transactions/TransactionModal';
 import { useTransactions } from '../context/TransactionContext';
 import { useToast } from '../context/ToastContext';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { getCategoryById } from '../utils/categories';
 import { exportCSV } from '../utils/exportCSV';
 import { exportPDF } from '../utils/exportPDF';
 import { formatCurrency, formatCompact } from '../utils/formatCurrency';
-import { formatMonthLabel, formatDateShort, parseISODate, todayISO } from '../utils/formatDate';
+import { formatMonthLabel, formatRangeLabel, parseISODate, todayISO } from '../utils/formatDate';
 import './Transactions.css';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,6 +54,10 @@ const Transactions = () => {
   const [showBulkWalletModal, setShowBulkWalletModal] = useState(false);
   const [targetWalletId, setTargetWalletId] = useState('');
 
+  // Dialog konfirmasi: fokus & tombol Esc
+  const bulkDeleteRef = useDialogFocus(showBulkDeleteConfirm, () => setShowBulkDeleteConfirm(false));
+  const bulkWalletRef = useDialogFocus(showBulkWalletModal, () => setShowBulkWalletModal(false));
+
   // Quick Duplicate Modal State
   const [duplicateTarget, setDuplicateTarget] = useState(null);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
@@ -66,7 +71,7 @@ const Transactions = () => {
   } else if (filter.mode === 'year') {
     filterDesc = `Tahun ${filter.year}`;
   } else if (filter.mode === 'custom') {
-    filterDesc = `${formatDateShort(filter.startDate)} - ${formatDateShort(filter.endDate)}`;
+    filterDesc = formatRangeLabel(filter.startDate, filter.endDate);
   } else if (filter.mode === 'all') {
     filterDesc = 'Semua Waktu';
   } else {
@@ -397,7 +402,7 @@ const Transactions = () => {
       {/* Konfirmasi hapus massal */}
       {showBulkDeleteConfirm && (
         <div className="modal-overlay modal-overlay--center" role="alertdialog" aria-modal="true" aria-labelledby="bulk-delete-title">
-          <div className="trx-dialog">
+          <div className="trx-dialog" ref={bulkDeleteRef}>
             <span className="trx-dialog__icon trx-dialog__icon--danger" aria-hidden="true">
               <span className="material-symbols-outlined">delete</span>
             </span>
@@ -430,7 +435,7 @@ const Transactions = () => {
       {/* Pindah dompet massal */}
       {showBulkWalletModal && (
         <div className="modal-overlay modal-overlay--center" role="dialog" aria-modal="true" aria-labelledby="bulk-wallet-title">
-          <div className="trx-dialog">
+          <div className="trx-dialog" ref={bulkWalletRef}>
             <span className="trx-dialog__icon" aria-hidden="true">
               <span className="material-symbols-outlined">account_balance_wallet</span>
             </span>

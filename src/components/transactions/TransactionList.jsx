@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useState } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
 import { todayISO, daysAgoISO, parseISODate } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -14,7 +14,10 @@ const TransactionList = ({
   onToggleSelect,
   onDuplicate,
 }) => {
-  const { filteredTransactions, filter } = useTransactions();
+  const { filteredTransactions: latestFiltered, filter } = useTransactions();
+  // Daftar dirender ulang dengan prioritas rendah: mengetik di kolom pencarian tetap lancar
+  // walau ada ribuan transaksi
+  const filteredTransactions = useDeferredValue(latestFiltered);
   const [modalOpen, setModalOpen] = useState(false);
 
   // Daftar lengkap mengikuti urutan pilihan pengguna (sudah diurutkan di context).

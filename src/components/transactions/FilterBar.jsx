@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
-import { ALL_CATEGORIES } from '../../utils/categories';
+import { CATEGORIES } from '../../utils/categories';
 import { todayISO } from '../../utils/formatDate';
 import { getYearOptions } from '../../utils/period';
 import './FilterBar.css';
@@ -204,9 +204,17 @@ const FilterBar = ({ showTypeFilter = true, showWalletFilter = true }) => {
           aria-label="Kategori"
         >
           <option value="all">Semua kategori</option>
-          {ALL_CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>{c.label}</option>
-          ))}
+          {/* Dikelompokkan per jenis: "Lainnya" ada di pengeluaran & pemasukan */}
+          <optgroup label="Pengeluaran">
+            {CATEGORIES.expense.map((c) => (
+              <option key={c.id} value={c.id}>{c.id === 'other_expense' ? 'Lainnya (pengeluaran)' : c.label}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Pemasukan">
+            {CATEGORIES.income.map((c) => (
+              <option key={c.id} value={c.id}>{c.id === 'other_income' ? 'Lainnya (pemasukan)' : c.label}</option>
+            ))}
+          </optgroup>
         </select>
 
         {showTypeFilter && (

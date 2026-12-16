@@ -1,11 +1,15 @@
 import { useState, useCallback, useRef } from 'react';
+import { quarantineRaw } from '../utils/quarantine';
 
 const read = (key, initialValue) => {
+  let item = null;
   try {
-    const item = window.localStorage.getItem(key);
+    item = window.localStorage.getItem(key);
     return item ? JSON.parse(item) : initialValue;
   } catch (error) {
     console.error('Error reading localStorage key "' + key + '":', error);
+    // Isi yang rusak disalin dulu sebelum nanti tertimpa nilai bawaan
+    if (item) quarantineRaw(key, item);
     return initialValue;
   }
 };

@@ -31,15 +31,30 @@ const validDate = (y, m, d) => {
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;
 };
 
-// Tanggal dari AI: "2026-12-16", "2026-12-6", "2026-12-16T10:00", "16/12/2026", "16-12-2026".
-// null bila tidak bisa dibaca.
+// Nama bulan Indonesia & Inggris (cukup 3 huruf awal): "Des", "Desember", "Dec", "Agustus", "Aug"
+const MONTH_PREFIXES = [
+  ['jan'], ['feb', 'peb'], ['mar'], ['apr'], ['mei', 'may'], ['jun'],
+  ['jul'], ['agu', 'ags', 'aug'], ['sep'], ['okt', 'oct'], ['nov', 'nop'], ['des', 'dec'],
+];
+const monthFromName = (name) => {
+  const p = String(name).toLowerCase().slice(0, 3);
+  const index = MONTH_PREFIXES.findIndex((list) => list.includes(p));
+  return index === -1 ? null : index + 1;
+};
+
+// Tanggal dari AI: "2026-12-16", "2026-12-6", "2026/12/16", "2026-12-16T10:00", "16/12/2026",
+// "16-12-2026", "16 Des 2026", "16 Desember 2026", "Dec 16, 2026". null bila tidak bisa dibaca.
 export const parseLooseDate = (value) => {
   if (typeof value !== 'string') return null;
   const v = value.trim();
-  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/);
   if (m) return validDate(Number(m[1]), Number(m[2]), Number(m[3]));
   m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
   if (m) return validDate(Number(m[3]), Number(m[2]), Number(m[1]));
+  m = v.match(/^(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})$/);
+  if (m && monthFromName(m[2])) return validDate(Number(m[3]), monthFromName(m[2]), Number(m[1]));
+  m = v.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (m && monthFromName(m[1])) return validDate(Number(m[3]), monthFromName(m[1]), Number(m[2]));
   return null;
 };
 

@@ -33,6 +33,17 @@ const TransactionDetailModal = ({
     };
   }, [isOpen, onClose]);
 
+  // Fokus keyboard/pembaca layar pindah ke lembar detail, lalu kembali ke baris asal saat ditutup
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const previous = document.activeElement;
+    const frame = requestAnimationFrame(() => overlayRef.current?.querySelector('button')?.focus());
+    return () => {
+      cancelAnimationFrame(frame);
+      if (previous instanceof HTMLElement && document.contains(previous)) previous.focus();
+    };
+  }, [isOpen]);
+
   if (!isOpen || !transaction) return null;
 
   const category = getCategoryById(transaction.category);

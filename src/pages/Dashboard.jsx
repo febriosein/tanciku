@@ -11,7 +11,7 @@ import FilterBar from '../components/transactions/FilterBar';
 import WalletModal from '../components/wallets/WalletModal';
 import { formatCurrency } from '../utils/formatCurrency';
 import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
-import { formatMonthLabel, formatDateShort } from '../utils/formatDate';
+import { formatMonthLabel, formatRangeLabel } from '../utils/formatDate';
 import './Dashboard.css';
 
 const getPeriodLabel = (filter) => {
@@ -19,7 +19,7 @@ const getPeriodLabel = (filter) => {
     case '7days': return '7 hari terakhir';
     case '30days': return '30 hari terakhir';
     case 'year': return `Tahun ${filter.year}`;
-    case 'custom': return `${formatDateShort(filter.startDate)} – ${formatDateShort(filter.endDate)}`;
+    case 'custom': return formatRangeLabel(filter.startDate, filter.endDate);
     case 'all': return 'Semua waktu';
     default: return formatMonthLabel(filter.year, filter.month);
   }
@@ -103,6 +103,8 @@ const Dashboard = () => {
                   style={{ '--w-color': w.color }}
                   onClick={() => handleWalletClick(w.id)}
                   onKeyDown={(e) => {
+                    // Hanya kartu itu sendiri; Enter pada tombol "Edit dompet" di dalamnya membuka editor
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       handleWalletClick(w.id);

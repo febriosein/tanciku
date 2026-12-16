@@ -30,7 +30,8 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024; // batas body fungsi Vercel 4,5 MB; foto
 const UPSTREAM_TIMEOUT_MS = 55_000;
 
 // Batas isi permintaan — jauh di atas kebutuhan aplikasi, tetapi mencegah permintaan mahal
-const MAX_MESSAGES = 120;
+// Longgar: riwayat asisten sudah dipangkas di aplikasi; ukuran body tetap dibatasi 4 MB
+const MAX_MESSAGES = 400;
 const MAX_TOOLS = 32;
 const MAX_COMPLETION_TOKENS = 8192;
 const ALLOWED_EFFORT = new Set(['none', 'low']);

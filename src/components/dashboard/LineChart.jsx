@@ -24,7 +24,11 @@ const withAlpha = (hex, alpha) => {
 };
 
 const LineChart = () => {
-  const { transactions } = useTransactions();
+  const { transactions: all, filter } = useTransactions();
+  // Ikut filter dompet yang dipilih di Beranda (seperti kartu ringkasan & daftar terbaru)
+  const transactions = filter.wallet && filter.wallet !== 'all'
+    ? all.filter((t) => (t.wallet || 'cash') === filter.wallet)
+    : all;
   const { isDark } = useTheme();
   const theme = getChartTheme(isDark);
 

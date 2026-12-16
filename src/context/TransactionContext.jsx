@@ -5,6 +5,7 @@ import { DEFAULT_WALLETS, getFallbackWallet } from '../utils/wallets';
 import { getCategoryById } from '../utils/categories';
 import { normalizeTransactions, normalizeWallets, normalizeProfile, ensureWalletsForTransactions } from '../utils/sanitize';
 import { matchesPeriod } from '../utils/period';
+import { quarantineItems, quarantineRaw } from '../utils/quarantine';
 
 // ===== INITIAL SAMPLE DATA =====
 const SAMPLE_TRANSACTIONS = [
@@ -265,16 +266,47 @@ export const TransactionProvider = ({ children }) => {
   const [savedProfile, setSavedProfile] = useLocalStorage(STORAGE_KEYS.profile, DEFAULT_PROFILE);
   const [savedFilter, setSavedFilter] = useLocalStorage('tanciku_filter', null);
 
-  // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash
-  const [state, reactDispatch] = useReducer(reducerWithWalletGuard, null, () => {
-    const transactions = normalizeTransactions(savedTransactions).items;
+  // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash.
+  // Tapi data milik pengguna TIDAK dibuang diam-diam: tanggal kosong/rusak diperbaiki, dan yang
+  // tidak bisa diperbaiki disimpan terpisah (karantina) sebelum penyimpanan ditulis ulang.
+  const [loaded] = useState(() => {
+    const result = normalizeTransactions(savedTransactions, { repair: true });
+    const transactions = result.items;
     return {
-      ...initialState,
-      transactions,
-      wallets: ensureWalletsForTransactions(normalizeWallets(savedWallets), transactions),
-      profile: normalizeProfile(savedProfile),
-      filter: restoreFilter(savedFilter),
+      report: {
+        rejected: result.rejected,
+        repaired: result.repaired,
+        badShape: savedTransactions != null && !Array.isArray(savedTransactions) ? savedTransactions : null,
+      },
+      state: {
+        ...initialState,
+        transactions,
+        wallets: ensureWalletsForTransactions(normalizeWallets(savedWallets), transactions),
+        profile: normalizeProfile(savedProfile),
+        filter: restoreFilter(savedFilter),
+      },
     };
+  });
+  const [state, reactDispatch] = useReducer(reducerWithWalletGuard, loaded.state);
+
+  // Amankan data yang ditolak saat dimuat (sebelum efek tulis di bawah menimpa penyimpanan).
+  // Pesannya ditampilkan oleh <DataLoadNotice /> lewat loadNotice.
+  const loadReportedRef = useRef(false);
+  useEffect(() => {
+    if (loadReportedRef.current) return;
+    loadReportedRef.current = true;
+    const { rejected, badShape } = loaded.report;
+    if (badShape) quarantineRaw(STORAGE_KEYS.transactions, JSON.stringify(badShape));
+    if (rejected.length) quarantineItems(rejected);
+  }, [loaded]);
+  const [loadNotice] = useState(() => {
+    const { rejected, repaired, badShape } = loaded.report;
+    const parts = [];
+    if (repaired) parts.push(`${repaired} transaksi tanpa tanggal valid diberi tanggal pembuatannya`);
+    if (rejected.length || badShape) {
+      parts.push(`${rejected.length || 'Sebagian'} data transaksi rusak disimpan terpisah — lihat Pengaturan → Data`);
+    }
+    return parts.length ? `${parts.join('. ')}.` : null;
   });
 
   // Salinan state terbaru yang langsung diperbarui saat dispatch, sebelum React merender ulang.
@@ -317,7 +349,9 @@ export const TransactionProvider = ({ children }) => {
     const onStorage = (e) => {
       if (e.storageArea !== window.localStorage) return;
       if (e.key === STORAGE_KEYS.transactions) {
-        dispatch({ type: 'SET_TRANSACTIONS', payload: normalizeTransactions(parseStored(e.newValue)).items });
+        const synced = normalizeTransactions(parseStored(e.newValue), { repair: true });
+        if (synced.rejected.length) quarantineItems(synced.rejected); // jangan sampai hilang saat ditulis ulang
+        dispatch({ type: 'SET_TRANSACTIONS', payload: synced.items });
       } else if (e.key === STORAGE_KEYS.wallets) {
         dispatch({ type: 'SET_WALLETS', payload: normalizeWallets(parseStored(e.newValue)) });
       } else if (e.key === STORAGE_KEYS.profile) {
@@ -450,6 +484,7 @@ export const TransactionProvider = ({ children }) => {
     summary: { income, expense, balance },
     dispatch,
     getLatestState,
+    loadNotice,
   };
 
   return (
