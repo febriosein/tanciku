@@ -1,979 +1,410 @@
-/* =========================================================
-   SETTINGS PAGE STYLES — CLEAN, MODERN & MOBILE RESPONSIVE
-   ========================================================= */
-
-.settings-container {
+/* ===== SETTINGS (Clean Ledger) ===== */
+.settings {
+  max-width: 760px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
+  gap: 28px;
 }
 
-/* 2-Column Responsive Layout */
-.settings-grid-two {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
-}
-
-@media (min-width: 992px) {
-  .settings-grid-two {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-/* Generic Settings Panel */
-.settings-panel {
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--card-shadow);
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  transition: border-color var(--transition-fast);
-}
-
-.settings-panel__header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--color-surface-container-high);
-  background: var(--color-surface-container-low);
-}
-
-.settings-panel__header--spread {
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.settings-panel__title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.settings-panel__icon {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.settings-panel__icon .material-symbols-outlined {
-  font-size: 20px;
-}
-
-.settings-panel__title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.settings-panel__subtitle {
-  font-size: 12px;
-  color: var(--color-on-surface-variant);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.settings-panel__body {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* =========================================================
-   1. USER PROFILE SECTION
-   ========================================================= */
-.profile-hero-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  background: var(--color-surface-container-low);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.profile-hero-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  color: #ffffff;
-  font-size: 22px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-}
-
-.profile-hero-details {
-  flex: 1;
-  min-width: 0;
-}
-
-.profile-name-display {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.profile-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.profile-name-text {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-  letter-spacing: -0.3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile-edit-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-on-surface-variant);
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.profile-edit-btn:hover {
-  background: var(--color-surface-container-high);
-  color: var(--color-primary);
-}
-
-.profile-edit-btn .material-symbols-outlined {
-  font-size: 16px;
-}
-
-.profile-currency-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
-.profile-currency-badge .material-symbols-outlined {
-  font-size: 14px;
-}
-
-/* Edit profile form */
-.profile-name-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  width: 100%;
-}
-
-.profile-name-input {
-  flex: 1;
-  min-width: 140px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--color-primary);
-  background: var(--color-surface-container-lowest);
-  font-family: var(--font-family);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-on-surface);
-  outline: none;
-}
-
-.profile-form-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.profile-btn-cancel {
-  padding: 8px 12px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-surface-container-high);
-  background: var(--color-surface-container-lowest);
-  color: var(--color-on-surface-variant);
-  font-family: var(--font-family);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.profile-btn-save {
-  padding: 8px 16px;
-  border-radius: var(--radius-full);
-  border: none;
-  background: linear-gradient(to right, #059669, #10b981);
-  color: #ffffff;
-  font-family: var(--font-family);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-  transition: all var(--transition-fast);
-}
-
-/* =========================================================
-   2. THEME SWITCHER
-   ========================================================= */
-.theme-switcher-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.theme-card-btn {
+/* --- Section --- */
+.settings-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  background: var(--color-surface-container-low);
-  border: 2px solid var(--color-surface-container-high);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  text-align: left;
 }
 
-.theme-card-btn:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-2px);
+.settings-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.theme-card-btn--active {
-  border-color: var(--color-primary);
-  background: var(--color-surface-container-lowest);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+.settings-section__title {
+  padding-left: 4px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
 }
 
-.theme-card-preview {
-  height: 48px;
-  border-radius: var(--radius-sm);
-  padding: 8px;
+.settings-card {
+  padding: 4px 20px;
+}
+
+/* --- Row --- */
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 0;
+}
+
+.settings-card--list .settings-row + .settings-row,
+.settings-card--list .settings-row + .settings-info {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-row__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.settings-row__icon .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.settings-row__text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.settings-row__label {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-row__label--lg {
+  font-size: var(--font-size-lg);
+}
+
+.settings-row__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
+}
+
+.settings-row > .ui-btn,
+.settings-row > .ui-segmented {
+  flex-shrink: 0;
+}
+
+/* --- Profil --- */
+.settings-avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-profile-form__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-profile-form__actions {
+  display: flex;
   gap: 6px;
+  flex-shrink: 0;
+}
+
+/* --- Tema --- */
+.settings-theme .ui-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-theme .material-symbols-outlined {
+  font-size: 17px;
+}
+
+/* --- Dompet --- */
+.wallets-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 16px 0 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.wallets-total__label {
+  width: 100%;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-on-surface-variant);
+}
+
+.wallets-total__amount {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  color: var(--color-on-surface);
+}
+
+.wallets-total__count {
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.wallet-list {
+  list-style: none;
+}
+
+.wallet-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'icon name balance actions'
+    'icon sub  balance actions';
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 2px;
+  padding: 12px 0;
+}
+
+.wallet-row + .wallet-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.wallet-row__icon {
+  grid-area: icon;
+  background: color-mix(in srgb, var(--w-color) 12%, transparent);
+  color: var(--w-color);
+}
+
+[data-theme='dark'] .wallet-row__icon {
+  background: color-mix(in srgb, var(--w-color) 24%, transparent);
+  color: color-mix(in srgb, var(--w-color) 55%, #ffffff);
+}
+
+.wallet-row__name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wallet-row__label {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-row__sub {
+  grid-area: sub;
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
+}
+
+.wallet-row__balance {
+  grid-area: balance;
+  justify-self: end;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+}
+
+.wallet-row__actions {
+  grid-area: actions;
+  display: flex;
+  gap: 2px;
+}
+
+.wallet-row__actions .ui-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+}
+
+/* --- Data --- */
+.settings-file-btn {
   position: relative;
 }
 
-.theme-preview--light {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-.theme-preview--light .theme-preview-dot {
-  width: 10px;
-  height: 10px;
-  background: #10b981;
-  border-radius: 50%;
-}
-.theme-preview--light .theme-preview-line {
-  width: 50%;
-  height: 6px;
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-
-.theme-preview--dark {
-  background: #06130e;
-  border: 1px solid #0f291e;
-}
-.theme-preview--dark .theme-preview-dot {
-  width: 10px;
-  height: 10px;
-  background: #34d399;
-  border-radius: 50%;
-}
-.theme-preview--dark .theme-preview-line {
-  width: 50%;
-  height: 6px;
-  background: #1e3e2d;
-  border-radius: 3px;
-}
-
-.theme-card-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-on-surface);
-}
-
-.theme-card-label .material-symbols-outlined {
-  font-size: 16px;
-}
-
-/* =========================================================
-   3. PWA MOBILE APP HERO BANNER
-   ========================================================= */
-.pwa-hero-panel {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(13, 148, 136, 0.04) 100%);
-  border: 1.5px solid rgba(16, 185, 129, 0.25);
-}
-
-[data-theme='dark'] .pwa-hero-panel {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 19, 14, 0.5) 100%);
-  border-color: rgba(16, 185, 129, 0.35);
-}
-
-.pwa-hero-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-  flex-wrap: wrap;
-}
-
-.pwa-hero-logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
-  object-fit: cover;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  flex-shrink: 0;
-}
-
-.pwa-hero-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 220px;
-}
-
-.pwa-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #059669;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.pwa-badge .material-symbols-outlined {
-  font-size: 14px;
-}
-
-.pwa-hero-title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-}
-
-.pwa-hero-desc {
-  font-size: 12px;
-  color: var(--color-on-surface-variant);
-  line-height: 1.4;
-}
-
-.pwa-hero-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(to right, #059669, #0d9488);
-  border: none;
-  color: #ffffff;
-  font-family: var(--font-family);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-  transition: all var(--transition-fast);
-  white-space: nowrap;
-}
-
-.pwa-hero-action-btn:hover {
-  opacity: 0.92;
-  transform: translateY(-1px);
-}
-
-.pwa-hero-action-btn .material-symbols-outlined {
-  font-size: 18px;
-}
-
-/* =========================================================
-   4. WALLETS HUB SECTION
-   ========================================================= */
-.wallets-total-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 22px;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #0d2a1f 0%, #092118 100%);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  gap: 12px;
-  flex-wrap: wrap;
-  color: #ffffff;
-}
-
-.wallets-total-banner__details {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.wallets-total-banner__caption {
-  font-size: 11px;
-  font-weight: 700;
-  color: #34d399;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.wallets-total-banner__amount {
-  font-size: 24px;
-  font-weight: 800;
-  color: #ffffff;
-  letter-spacing: -0.5px;
-}
-
-.wallets-total-banner__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #34d399;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.wallets-total-banner__pill .material-symbols-outlined {
-  font-size: 16px;
-  color: #34d399;
-}
-
-/* Wallets List */
-.wallets-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.wallet-row-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  background: var(--color-surface-container-low);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-lg);
-  gap: 14px;
-  transition: all var(--transition-fast);
-}
-
-.wallet-row-item:hover {
-  background: var(--color-surface-container);
-  border-color: var(--color-primary);
-}
-
-.wallet-row-item__main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-}
-
-.wallet-row-item__icon-wrapper {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.wallet-row-item__icon-wrapper .material-symbols-outlined {
-  font-size: 20px;
-}
-
-.wallet-row-item__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.wallet-row-item__title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.wallet-row-item__name {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.wallet-chip-default {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-}
-
-.wallet-row-item__subtext {
-  font-size: 11px;
-  color: var(--color-on-surface-variant);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.wallet-row-item__side {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.wallet-row-item__balance-group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.wallet-balance-sublabel {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--color-on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.wallet-balance-value {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-  white-space: nowrap;
-}
-
-.wallet-row-item__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.wallet-action-icon-btn {
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  color: var(--color-on-surface-variant);
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.wallet-action-icon-btn:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background: var(--color-surface-container-low);
-}
-
-.wallet-action-icon-btn--delete:hover {
-  color: var(--color-expense);
-  border-color: var(--color-expense);
-  background: var(--color-expense-bg);
-}
-
-.wallet-action-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.wallet-action-icon-btn .material-symbols-outlined {
-  font-size: 17px;
-}
-
-/* =========================================================
-   5. DATA MANAGEMENT & BACKUP
-   ========================================================= */
-.data-actions-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-@media (min-width: 540px) {
-  .data-actions-grid {
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  }
-}
-
-.data-action-card {
-  background: var(--color-surface-container-low);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.data-action-card__icon-box {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-container-lowest);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.data-action-card__icon-box .material-symbols-outlined {
-  font-size: 18px;
-}
-
-.data-action-card__info h4 {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-}
-
-.data-action-card__info p {
-  font-size: 11px;
-  color: var(--color-on-surface-variant);
+.settings-danger {
   margin-top: 2px;
-  line-height: 1.4;
 }
 
-.data-action-card__btn {
-  width: 100%;
-}
-
-.data-action-card__upload-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 16px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
-  text-align: center;
-  margin-top: auto;
-}
-
-.data-action-card__upload-btn:hover {
-  opacity: 0.9;
-}
-
-.danger-zone-divider {
-  height: 1px;
-  background: var(--color-surface-container-high);
-  margin: 4px 0;
-}
-
-.danger-zone-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.danger-reset-trigger-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: transparent;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: var(--color-expense);
-  padding: 10px 18px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-family);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.danger-reset-trigger-btn:hover {
+.settings-danger__icon {
   background: var(--color-expense-bg);
+  color: var(--color-expense);
 }
 
-.danger-reset-trigger-btn .material-symbols-outlined {
-  font-size: 16px;
+.settings-danger .settings-row__label {
+  color: var(--color-expense);
 }
 
-.danger-confirm-card {
+.settings-danger__confirm {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--color-expense-bg);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  border-radius: var(--radius-lg);
   gap: 12px;
   flex-wrap: wrap;
+  padding: 16px 0;
 }
 
-.danger-confirm-card__text {
+.settings-danger__confirm-text {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-on-surface);
-}
-
-.danger-confirm-card__btns {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.danger-btn-cancel {
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-surface-container-high);
-  background: var(--color-surface-container-lowest);
-  color: var(--color-on-surface);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.danger-btn-proceed {
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  border: none;
-  background: var(--color-expense);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* =========================================================
-   6. APP INFO LIST
-   ========================================================= */
-.app-info-list {
-  display: flex;
-  flex-direction: column;
   gap: 10px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-surface);
 }
 
-.app-info-item {
+.settings-danger__confirm-text .material-symbols-outlined {
+  color: var(--color-expense);
+}
+
+.settings-danger__confirm-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* --- Info aplikasi --- */
+.settings-info {
+  padding: 6px 0 10px;
+}
+
+.settings-info__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  background: var(--color-surface-container-low);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-surface-container-high);
-  font-size: 12px;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: var(--font-size-sm);
 }
 
-.app-info-item__label {
+.settings-info__item dt {
   color: var(--color-on-surface-variant);
+}
+
+.settings-info__item dd {
   font-weight: 600;
-}
-
-.app-info-item__value {
   color: var(--color-on-surface);
-  font-weight: 700;
+  text-align: right;
 }
 
-/* =========================================================
-   7. DELETE WALLET DIALOG
-   ========================================================= */
-.delete-wallet-dialog {
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-2xl);
-  padding: 24px 20px;
-  max-width: 400px;
-  width: calc(100% - 32px);
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* --- Dialog konfirmasi hapus dompet --- */
+.confirm-dialog {
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
   text-align: center;
-  gap: 14px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-  box-sizing: border-box;
+  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.delete-wallet-dialog__icon {
+.confirm-dialog__icon {
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-full);
-  background: rgba(239, 68, 68, 0.15);
+  margin: 0 auto 16px;
+  border-radius: 14px;
+  background: var(--color-expense-bg);
   color: var(--color-expense);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.delete-wallet-dialog__icon .material-symbols-outlined {
-  font-size: 28px;
+.confirm-dialog__icon .material-symbols-outlined {
+  font-size: 24px;
 }
 
-.delete-wallet-dialog__title {
+.confirm-dialog__icon--neutral {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.confirm-dialog__title {
   font-size: 17px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-}
-
-.delete-wallet-dialog__desc {
-  font-size: 13px;
-  color: var(--color-on-surface-variant);
-  line-height: 1.5;
-}
-
-.delete-wallet-dialog__actions {
-  display: flex;
-  gap: 10px;
-  width: 100%;
-  justify-content: center;
-  margin-top: 6px;
-}
-
-.delete-dialog-btn {
-  flex: 1;
-  padding: 10px 16px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-family);
-  font-size: 13px;
   font-weight: 700;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.delete-dialog-btn--cancel {
-  background: var(--color-surface-container-low);
-  border: 1px solid var(--color-surface-container-high);
   color: var(--color-on-surface);
+  line-height: 1.35;
 }
 
-.delete-dialog-btn--danger {
-  background: var(--color-expense);
-  border: none;
-  color: #ffffff;
+.confirm-dialog__desc {
+  margin-top: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
 }
 
-/* =========================================================
-   8. MOBILE RESPONSIVE MEDIA QUERIES
-   ========================================================= */
-@media (max-width: 640px) {
-  .settings-panel__header {
-    padding: 14px 16px;
+.confirm-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 600px) {
+  .settings {
+    gap: 24px;
   }
 
-  .settings-panel__body {
-    padding: 16px;
-    gap: 14px;
+  .settings-card {
+    padding: 2px 16px;
   }
 
-  .settings-panel__header--spread {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .wallet-add-header-btn {
-    width: 100%;
-  }
-
-  .pwa-hero-content {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 16px;
-  }
-
-  .pwa-hero-action-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .wallet-row-item {
-    flex-direction: column;
-    align-items: stretch;
+  .settings-row {
     gap: 12px;
-    padding: 12px 14px;
   }
 
-  .wallet-row-item__side {
+  /* Dompet: saldo di bawah nama */
+  .wallet-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon name    actions'
+      'icon balance actions'
+      'icon sub     actions';
+    column-gap: 12px;
+  }
+
+  .wallet-row__balance {
+    justify-self: start;
+    font-size: var(--font-size-base);
+  }
+
+  /* Profil edit: tombol di baris sendiri */
+  .settings-profile-form {
+    flex-wrap: wrap;
+  }
+
+  .settings-profile-form__input {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .settings-profile-form__actions {
     width: 100%;
-    justify-content: space-between;
-    border-top: 1px solid var(--color-surface-container-high);
-    padding-top: 8px;
+    justify-content: flex-end;
   }
 
-  .wallet-row-item__balance-group {
-    align-items: flex-start;
+  .settings-danger__confirm-actions {
+    width: 100%;
   }
 
-  .wallets-total-banner {
-    padding: 14px 16px;
+  .settings-danger__confirm-actions .ui-btn {
+    flex: 1;
   }
+}
 
-  .wallets-total-banner__amount {
-    font-size: 20px;
+@media (max-width: 380px) {
+  .settings-theme .ui-segmented__item {
+    padding: 0 10px;
   }
 }

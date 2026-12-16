@@ -11,9 +11,10 @@ import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Statistics from './pages/Statistics';
 import Settings from './pages/Settings';
+import Assistant from './pages/Assistant';
+import AssistantProvider from './ai/assistant/AssistantProvider';
 import Onboarding from './pages/Onboarding';
-import './styles/global.css';
-import './styles/animations.css';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 
 // Cek apakah pengguna sudah pernah mengatur nama (tanpa context)
 const checkIsFirstTime = () => {
@@ -27,7 +28,7 @@ const checkIsFirstTime = () => {
   }
 };
 
-const App = () => {
+const AppContent = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isFirstTime, setIsFirstTime] = useState(checkIsFirstTime);
 
@@ -49,7 +50,9 @@ const App = () => {
       <ToastProvider>
         <TransactionProvider>
           <BrowserRouter>
-            <div className="flex flex-col md:flex-row min-h-screen">
+            {/* Asisten AI hidup di tingkat aplikasi agar percakapan tidak terputus saat pindah halaman */}
+            <AssistantProvider>
+            <div className="app-shell">
               <OfflineBanner />
               <MobileTopBar onOpenSidebar={() => setMobileMenuOpen(true)} />
               
@@ -64,6 +67,7 @@ const App = () => {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/transactions" element={<Transactions />} />
                     <Route path="/statistics" element={<Statistics />} />
+                    <Route path="/assistant" element={<Assistant />} />
                     <Route path="/settings" element={<Settings />} />
                   </Routes>
                 </div>
@@ -71,11 +75,19 @@ const App = () => {
 
               <BottomNav />
             </div>
+            </AssistantProvider>
           </BrowserRouter>
         </TransactionProvider>
       </ToastProvider>
     </ThemeProvider>
   );
 };
+
+// Pengaman: error apa pun menampilkan layar pemulihan, bukan layar putih
+const App = () => (
+  <ErrorBoundary>
+    <AppContent />
+  </ErrorBoundary>
+);
 
 export default App;

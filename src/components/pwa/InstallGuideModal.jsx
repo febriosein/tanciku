@@ -2,136 +2,92 @@ import React, { useState } from 'react';
 import Modal from '../ui/Modal';
 import './InstallGuideModal.css';
 
+const STEPS = {
+  android: [
+    {
+      title: 'Buka menu browser',
+      text: (
+        <>Ketuk <strong>⋮</strong> di pojok kanan atas Chrome atau Samsung Internet.</>
+      ),
+    },
+    {
+      title: 'Pilih “Tambahkan ke layar utama”',
+      text: <>Atau <strong>“Instal aplikasi”</strong>, tergantung browser.</>,
+    },
+    {
+      title: 'Ketuk “Instal”',
+      text: 'Ikon Tanciku akan muncul di layar utama HP.',
+    },
+  ],
+  ios: [
+    {
+      title: 'Buka di Safari',
+      text: 'Gunakan browser Safari bawaan iPhone atau iPad.',
+    },
+    {
+      title: 'Ketuk tombol Bagikan',
+      text: (
+        <>
+          Ikon <span className="material-symbols-outlined install-inline-icon" aria-hidden="true">ios_share</span>
+          di bilah bawah Safari.
+        </>
+      ),
+    },
+    {
+      title: 'Pilih “Tambah ke Layar Utama”',
+      text: 'Gulir menu ke bawah bila belum terlihat.',
+    },
+    {
+      title: 'Ketuk “Tambah”',
+      text: 'Tanciku terbuka layar penuh, tanpa address bar.',
+    },
+  ],
+};
+
 const InstallGuideModal = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState('android');
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Pasang Tanciku di Layar Utama (PWA)"
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title="Pasang di Layar Utama">
       <div className="install-guide">
-        {/* App Preview Card */}
-        <div className="install-preview-hero">
-          <img
-            src="/apple-touch-icon.png"
-            alt="Tanciku App Logo"
-            className="install-preview-logo"
-          />
-          <div className="install-preview-info">
-            <h4 className="install-preview-title">Tanciku — Catatan Keuangan</h4>
-            <p className="install-preview-desc">
-              Akses cepat tanpa address bar, offline-ready & ringan seperti aplikasi Play Store / App Store.
-            </p>
-          </div>
-        </div>
-
-        {/* Platform Toggle Tabs */}
-        <div className="install-tabs">
+        <div className="ui-segmented install-guide__tabs" role="tablist" aria-label="Pilih perangkat">
           <button
             type="button"
-            className={`install-tab-btn ${activeTab === 'android' ? 'install-tab-btn--active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'android'}
+            className={`ui-segmented__item ${activeTab === 'android' ? 'ui-segmented__item--active' : ''}`}
             onClick={() => setActiveTab('android')}
           >
             <span className="material-symbols-outlined">android</span>
-            <span>Android (Chrome)</span>
+            <span>Android</span>
           </button>
           <button
             type="button"
-            className={`install-tab-btn ${activeTab === 'ios' ? 'install-tab-btn--active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'ios'}
+            className={`ui-segmented__item ${activeTab === 'ios' ? 'ui-segmented__item--active' : ''}`}
             onClick={() => setActiveTab('ios')}
           >
             <span className="material-symbols-outlined">phone_iphone</span>
-            <span>iPhone / iPad (Safari)</span>
+            <span>iPhone / iPad</span>
           </button>
         </div>
 
-        {/* Instructions Body */}
-        <div className="install-steps-wrapper">
-          {activeTab === 'android' ? (
-            <div className="install-steps">
-              <div className="install-step-item">
-                <div className="install-step-num">1</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Buka Menu Browser</p>
-                  <p className="install-step-text">
-                    Di Google Chrome atau Samsung Internet, ketuk ikon titik tiga (<strong>⋮</strong>) di pojok kanan atas layar.
-                  </p>
-                </div>
+        <ol className="install-steps" role="tabpanel">
+          {STEPS[activeTab].map((step, i) => (
+            <li key={`${activeTab}-${i}`} className="install-step">
+              <span className="install-step__num ui-amount">{i + 1}</span>
+              <div className="install-step__body">
+                <p className="install-step__title">{step.title}</p>
+                <p className="install-step__text">{step.text}</p>
               </div>
+            </li>
+          ))}
+        </ol>
 
-              <div className="install-step-item">
-                <div className="install-step-num">2</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Pilih "Tambahkan ke Layar Utama"</p>
-                  <p className="install-step-text">
-                    Cari dan pilih opsi <strong>"Tambahkan ke Layar Utama"</strong> (<em>Add to Home Screen</em>) atau <strong>"Instal Aplikasi"</strong>.
-                  </p>
-                </div>
-              </div>
-
-              <div className="install-step-item">
-                <div className="install-step-num">3</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Konfirmasi & Selesai</p>
-                  <p className="install-step-text">
-                    Ketuk <strong>"Instal / Tambah"</strong>. Logo resmi Tanciku akan langsung muncul di beranda HP Anda!
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="install-steps">
-              <div className="install-step-item">
-                <div className="install-step-num">1</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Buka di Browser Safari</p>
-                  <p className="install-step-text">
-                    Pastikan web Tanciku dibuka menggunakan browser bawaan <strong>Safari</strong> di iPhone Anda.
-                  </p>
-                </div>
-              </div>
-
-              <div className="install-step-item">
-                <div className="install-step-num">2</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Tekan Tombol Bagikan (Share)</p>
-                  <p className="install-step-text">
-                    Ketuk ikon <strong>Bagikan</strong> (ikon kotak dengan panah ke atas <span className="share-icon-symbol">⎋</span>) di bilah navigasi bawah.
-                  </p>
-                </div>
-              </div>
-
-              <div className="install-step-item">
-                <div className="install-step-num">3</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Pilih "Tambah ke Layar Utama"</p>
-                  <p className="install-step-text">
-                    Gulir menu ke bawah lalu ketuk <strong>"Tambah ke Layar Utama"</strong> (<em>Add to Home Screen</em> ➕).
-                  </p>
-                </div>
-              </div>
-
-              <div className="install-step-item">
-                <div className="install-step-num">4</div>
-                <div className="install-step-content">
-                  <p className="install-step-title">Klik "Tambah" di Pojok Kanan Atas</p>
-                  <p className="install-step-text">
-                    Ikon logo Tanciku akan terpasang di Home Screen iPhone Anda dan siap dibuka dalam mode fullscreen tanpa address bar.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="install-guide-footer">
-          <button type="button" className="install-guide-close-btn" onClick={onClose}>
-            Mengerti & Tutup
-          </button>
-        </div>
+        <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={onClose}>
+          Mengerti
+        </button>
       </div>
     </Modal>
   );

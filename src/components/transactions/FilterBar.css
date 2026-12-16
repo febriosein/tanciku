@@ -1,182 +1,146 @@
-.filter-bar-suite {
-  background: var(--color-surface);
-  border-radius: 16px;
-  padding: 10px 14px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 4px 12px 0 rgba(15, 23, 42, 0.03);
-  border: 1px solid var(--color-border);
+.filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  box-sizing: border-box;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
 }
 
-/* Search input container */
-.filter-bar-suite__search-box {
+/* --- Pencarian --- */
+.filter-bar__search {
   position: relative;
-  flex: 1;
-  min-width: 240px;
+  flex: 1 1 260px;
+  min-width: 0;
   display: flex;
   align-items: center;
 }
 
-.filter-bar-suite__search-icon {
+.filter-bar__search-icon {
   position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
+  left: 11px;
+  font-size: 19px;
+  color: var(--color-on-surface-muted);
   pointer-events: none;
-  color: #94a3b8;
 }
 
-.filter-bar-suite__search-icon svg {
-  width: 16px;
-  height: 16px;
+.filter-bar__search-input.ui-input {
+  height: 38px;
+  padding-left: 36px;
+  padding-right: 36px;
+  background: var(--color-surface-container-low);
+  border-color: transparent;
 }
 
-.filter-bar-suite__search-input {
-  width: 100%;
-  padding: 8px 32px 8px 34px;
-  background: transparent;
-  border: none;
-  font-family: var(--font-family);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-on-surface);
-  outline: none;
+.filter-bar__search-input.ui-input:focus {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
 }
 
-.filter-bar-suite__search-input::placeholder {
-  color: #94a3b8;
-  font-weight: 400;
-}
-
-.filter-bar-suite__clear-btn {
+.filter-bar__search-clear {
   position: absolute;
-  right: 6px;
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
+  right: 4px;
 }
 
-.filter-bar-suite__clear-btn .material-symbols-outlined {
-  font-size: 16px;
-}
-
-/* Select dropdowns */
-.filter-bar-suite__selects-group {
+/* --- Baris select --- */
+.filter-bar__selects {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
+  min-width: 0;
 }
 
-.filter-custom-select {
-  background-color: var(--color-surface-container);
-  color: var(--color-on-surface-variant);
-  font-family: var(--font-family);
-  font-size: 12px;
+.filter-bar__select.ui-select {
+  width: auto;
+  height: 38px;
+  padding-left: 12px;
+  padding-right: 30px;
+  background-position: right 8px center;
+  font-size: var(--font-size-sm);
   font-weight: 500;
-  padding: 7px 28px 7px 12px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  outline: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-  background-position: right 0.6rem center;
-  background-repeat: no-repeat;
-  background-size: 1.1em 1.1em;
-  transition: all 0.15s ease;
+  color: var(--color-on-surface);
+  border-color: var(--color-border);
   white-space: nowrap;
 }
 
-.filter-custom-select:hover {
-  background-color: var(--color-surface-container-high);
-  color: var(--color-on-surface);
+.filter-bar__select.ui-select:hover {
+  border-color: var(--color-border-strong);
 }
 
-.filter-custom-select:focus {
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
-  background-color: var(--color-surface);
-}
-
-.filter-custom-select.font-semibold {
+/* Filter yang sedang aktif ditandai dengan tint aksen */
+.filter-bar__select--active.ui-select {
+  background-color: var(--color-primary-subtle);
+  border-color: transparent;
+  color: var(--color-primary);
   font-weight: 600;
-  color: var(--color-on-surface);
 }
 
-.filter-custom-select option {
-  background: var(--color-surface);
-  color: var(--color-on-surface);
-}
-
-/* Custom Dates Pill */
-.filter-bar-suite__dates-pill {
+/* --- Rentang tanggal / nominal --- */
+.filter-bar__range {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--color-surface-container);
-  padding: 4px 10px;
-  border-radius: 8px;
 }
 
-.filter-bar-suite__date-field {
-  background: transparent;
-  border: none;
-  font-family: var(--font-family);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-on-surface);
-  outline: none;
+.filter-bar__range-input.ui-input {
+  width: auto;
+  height: 38px;
+  padding: 0 10px;
+  font-size: var(--font-size-sm);
+  border-color: var(--color-border);
 }
 
-.filter-bar-suite__date-dash {
-  font-size: 11px;
-  font-weight: 700;
-  color: #94a3b8;
+.filter-bar__range-input--num.ui-input {
+  width: 104px;
 }
 
-/* Custom Amount Inputs */
-.filter-bar-suite__custom-amount {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--color-surface-container);
-  padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+.filter-bar__range-sep {
+  color: var(--color-on-surface-muted);
+  font-size: var(--font-size-sm);
 }
 
-.filter-bar-suite__num-input {
-  background: transparent;
-  border: none;
-  font-family: var(--font-family);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-on-surface);
-  width: 60px;
-  outline: none;
+.filter-bar__clear {
+  color: var(--color-on-surface-variant);
 }
 
-.filter-bar-suite__close-amount {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  display: flex;
-  padding: 2px;
-}
+/* --- Mobile: baris filter bisa digeser horizontal --- */
+@media (max-width: 768px) {
+  .filter-bar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding: 10px;
+  }
 
-.filter-bar-suite__close-amount .material-symbols-outlined {
-  font-size: 13px;
+  .filter-bar__search {
+    flex: 1 1 auto;
+  }
+
+  .filter-bar__selects {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -10px;
+    padding: 0 10px 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-bar__selects::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-bar__select.ui-select,
+  .filter-bar__range,
+  .filter-bar__clear {
+    flex-shrink: 0;
+  }
+
+  .filter-bar__range-input--num.ui-input {
+    width: 92px;
+  }
 }

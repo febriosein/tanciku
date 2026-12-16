@@ -13,13 +13,20 @@ import {
 import { useTransactions } from '../../context/TransactionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { formatCompact } from '../../utils/formatCurrency';
-import { formatMonthShort } from '../../utils/formatDate';
+import { formatMonthShort, parseISODate } from '../../utils/formatDate';
+import { getChartTheme } from '../../utils/chartTheme';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
+
+const withAlpha = (hex, alpha) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+};
 
 const LineChart = () => {
   const { transactions } = useTransactions();
   const { isDark } = useTheme();
+  const theme = getChartTheme(isDark);
 
   const now = new Date();
   const months = Array.from({ length: 6 }, (_, i) => {
@@ -27,51 +34,38 @@ const LineChart = () => {
     return { year: d.getFullYear(), month: d.getMonth(), label: formatMonthShort(d.getFullYear(), d.getMonth()) };
   });
 
-  const incomeData = months.map(({ year, month }) =>
+  const sumFor = (type) => months.map(({ year, month }) =>
     transactions.filter((t) => {
-      const d = new Date(t.date);
-      return d.getFullYear() === year && d.getMonth() === month && t.type === 'income';
+      const d = parseISODate(t.date);
+      return d.getFullYear() === year && d.getMonth() === month && t.type === type;
     }).reduce((s, t) => s + t.amount, 0)
   );
 
-  const expenseData = months.map(({ year, month }) =>
-    transactions.filter((t) => {
-      const d = new Date(t.date);
-      return d.getFullYear() === year && d.getMonth() === month && t.type === 'expense';
-    }).reduce((s, t) => s + t.amount, 0)
-  );
+  const dataset = (label, data, color) => ({
+    label,
+    data,
+    borderColor: color,
+    backgroundColor: withAlpha(color, isDark ? 0.12 : 0.08),
+    borderWidth: 2,
+    pointRadius: 0,
+    pointHoverRadius: 5,
+    pointHoverBackgroundColor: color,
+    pointHoverBorderColor: theme.surface,
+    pointHoverBorderWidth: 2,
+    fill: true,
+    tension: 0.35,
+  });
+
+  const incomeData = sumFor('income');
+  const expenseData = sumFor('expense');
+  // Tanpa data, Chart.js memilih sumbu 0–1 sehingga label "Rp 1" muncul berulang
+  const hasData = Math.max(...incomeData, ...expenseData) > 0;
 
   const chartData = {
     labels: months.map((m) => m.label),
     datasets: [
-      {
-        label: 'Pemasukan',
-        data: incomeData,
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
-        borderWidth: 2.5,
-        pointBackgroundColor: '#ffffff',
-        pointBorderColor: '#10b981',
-        pointBorderWidth: 2.5,
-        pointRadius: 4.5,
-        pointHoverRadius: 6,
-        fill: true,
-        tension: 0.35,
-      },
-      {
-        label: 'Pengeluaran',
-        data: expenseData,
-        borderColor: '#f59e0b',
-        backgroundColor: 'rgba(245, 158, 11, 0.08)',
-        borderWidth: 2.5,
-        pointBackgroundColor: '#ffffff',
-        pointBorderColor: '#f59e0b',
-        pointBorderWidth: 2.5,
-        pointRadius: 4.5,
-        pointHoverRadius: 6,
-        fill: true,
-        tension: 0.35,
-      },
+      dataset('Pemasukan', incomeData, theme.income),
+      dataset('Pengeluaran', expenseData, theme.expense),
     ],
   };
 
@@ -80,17 +74,9 @@ const LineChart = () => {
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: {
-        display: false,
-      },
+      legend: { display: false },
       tooltip: {
-        backgroundColor: isDark ? '#0a1d15' : '#0f172a',
-        borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(255,255,255,0.1)',
-        borderWidth: 1,
-        titleColor: '#fff',
-        bodyColor: '#94a3b8',
-        padding: 10,
-        cornerRadius: 8,
+        ...theme.tooltip,
         callbacks: {
           label: (ctx) => ` ${ctx.dataset.label}: ${formatCompact(ctx.raw)}`,
         },
@@ -99,14 +85,18 @@ const LineChart = () => {
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: isDark ? '#94a3b8' : '#94a3b8', font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } },
+        ticks: { color: theme.tick, font: theme.font },
         border: { display: false },
       },
       y: {
-        grid: { color: isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9' },
+        beginAtZero: true,
+        ...(hasData ? {} : { suggestedMax: 100_000 }),
+        grid: { color: theme.grid },
         ticks: {
-          color: isDark ? '#94a3b8' : '#94a3b8',
-          font: { family: 'Plus Jakarta Sans', size: 10 },
+          color: theme.tick,
+          font: theme.font,
+          maxTicksLimit: 5,
+          precision: 0,
           callback: (v) => formatCompact(v),
         },
         border: { display: false },
@@ -115,7 +105,7 @@ const LineChart = () => {
   };
 
   return (
-    <div className="line-chart-wrapper" style={{ position: 'relative', width: '100%', height: '220px' }}>
+    <div className="line-chart-wrapper" style={{ position: 'relative', width: '100%', height: '240px' }}>
       <Line data={chartData} options={options} />
     </div>
   );

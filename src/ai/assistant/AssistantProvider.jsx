@@ -1,0 +1,331 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTransactions } from '../../context/TransactionContext';
+import { useTheme } from '../../context/ThemeContext';
+import { setHideBalance } from '../../hooks/useHideBalance';
+import { chatCompletion } from '../client';
+import { compressImage, makeThumbnail } from '../image';
+import { buildTools, TOOL_KIND } from '../agent/tools';
+import { buildSystemPrompt } from '../agent/prompt';
+import { createExecutor } from '../agent/executor';
+import {
+  AssistantContext,
+  newItemId,
+  toolMessage,
+  stripImages,
+  repairApi,
+  trimApi,
+  loadChat,
+  saveChat,
+  clearChat,
+} from './assistantStore';
+
+const MAX_STEPS = 6;
+
+/**
+ * Menjalankan percakapan asisten di tingkat aplikasi (bukan di halaman chat), supaya
+ * percakapan tidak terputus saat asisten membuka halaman lain.
+ *
+ * items = linimasa untuk UI: user | assistant | event | action | error
+ * apiRef = riwayat pesan format API (tanpa system prompt)
+ */
+const AssistantProvider = ({ children }) => {
+  const { transactions, wallets, filter, dispatch } = useTransactions();
+  const { setTheme } = useTheme();
+  const navigate = useNavigate();
+
+  const [initial] = useState(loadChat);
+  const [items, setItems] = useState(initial.items);
+  const [busy, setBusy] = useState(false);
+  const [apiVersion, setApiVersion] = useState(0);
+
+  const apiRef = useRef(initial.api);
+  const pendingRef = useRef(null); // { itemId, toolMessages, writes }
+  const undoRef = useRef(new Map()); // itemId → fungsi urungkan
+  const notesRef = useRef([]); // catatan untuk AI di pesan berikutnya (mis. aksi diurungkan)
+  const abortRef = useRef(null);
+
+  // Data terbaru untuk executor (dibaca setelah await, jadi lewat ref)
+  const stateRef = useRef({ transactions, wallets, filter });
+  stateRef.current = { transactions, wallets, filter };
+
+  const executor = useMemo(
+    () => createExecutor({ getState: () => stateRef.current, dispatch, navigate, setTheme, setHideBalance }),
+    [dispatch, navigate, setTheme]
+  );
+  const executorRef = useRef(executor);
+  useEffect(() => {
+    executorRef.current = executor;
+  }, [executor]);
+
+  useEffect(() => {
+    saveChat(items, apiRef.current);
+  }, [items, apiVersion]);
+
+  const pushItem = useCallback((item) => {
+    const id = item.id || newItemId();
+    setItems((prev) => [...prev, { ...item, id }]);
+    return id;
+  }, []);
+
+  const updateItem = useCallback((id, patch) => {
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  }, []);
+
+  const appendApi = useCallback((...messages) => {
+    apiRef.current = [...apiRef.current, ...messages];
+    setApiVersion((v) => v + 1);
+  }, []);
+
+  // Satu putaran: panggil AI, jalankan tools baca/atur, berhenti bila perlu persetujuan
+  const runLoop = useCallback(async () => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    try {
+      for (let step = 0; step < MAX_STEPS; step += 1) {
+        const currentWallets = stateRef.current.wallets;
+        const { message } = await chatCompletion({
+          messages: [{ role: 'system', content: buildSystemPrompt(currentWallets) }, ...apiRef.current],
+          tools: buildTools(currentWallets),
+          reasoningEffort: 'low',
+          signal: controller.signal,
+          timeoutMs: 60_000, // proxy berhenti di 55 dtk dan mengirim galat yang jelas
+        });
+
+        const toolCalls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).filter(
+          (tc) => tc?.id && tc.function?.name
+        );
+        const text = String(message.content || '').trim();
+
+        appendApi({
+          role: 'assistant',
+          content: message.content || '',
+          ...(toolCalls.length
+            ? {
+                tool_calls: toolCalls.map((tc) => ({
+                  id: tc.id,
+                  type: 'function',
+                  function: { name: tc.function.name, arguments: tc.function.arguments || '{}' },
+                })),
+              }
+            : {}),
+        });
+        if (text) pushItem({ role: 'assistant', text });
+        if (!toolCalls.length) return;
+
+        const toolMessages = [];
+        const writes = [];
+        for (const tc of toolCalls) {
+          const name = tc.function.name;
+          let args;
+          try {
+            args = JSON.parse(tc.function.arguments || '{}') || {};
+          } catch {
+            toolMessages.push(toolMessage(tc.id, { ok: false, error: 'Argumen tool bukan JSON yang valid.' }));
+            continue;
+          }
+          const kind = TOOL_KIND[name];
+          if (!kind) {
+            toolMessages.push(toolMessage(tc.id, { ok: false, error: `Tool ${name} tidak tersedia.` }));
+            continue;
+          }
+          try {
+            if (kind === 'write') {
+              const prepared = executorRef.current.prepare(name, args);
+              if (prepared.ok) writes.push({ id: tc.id, prepared });
+              else toolMessages.push(toolMessage(tc.id, { ok: false, error: prepared.error }));
+            } else {
+              const { event, icon, ...result } = executorRef.current.run(name, args);
+              toolMessages.push(toolMessage(tc.id, result));
+              if (event) pushItem({ role: 'event', text: event, icon });
+            }
+          } catch (error) {
+            toolMessages.push(toolMessage(tc.id, { ok: false, error: String(error?.message || error) }));
+          }
+        }
+
+        if (writes.length) {
+          const itemId = pushItem({
+            role: 'action',
+            status: 'pending',
+            danger: writes.some((w) => w.prepared.danger),
+            groups: writes.map((w) => ({ title: w.prepared.title, icon: w.prepared.icon, lines: w.prepared.lines })),
+          });
+          pendingRef.current = { itemId, toolMessages, writes };
+          return; // menunggu persetujuan pengguna
+        }
+
+        appendApi(...toolMessages);
+      }
+      pushItem({
+        role: 'assistant',
+        text: 'Permintaan ini butuh terlalu banyak langkah. Coba pecah menjadi permintaan yang lebih sederhana.',
+      });
+    } catch (error) {
+      if (error?.code !== 'aborted') pushItem({ role: 'error', text: error?.message || 'Terjadi kesalahan.' });
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      apiRef.current = stripImages(apiRef.current);
+      setApiVersion((v) => v + 1);
+      setBusy(false);
+    }
+  }, [appendApi, pushItem]);
+
+  const closePending = useCallback(
+    (approve) => {
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      const results = [];
+      const undos = [];
+      let failed = 0;
+      pending.writes.forEach((w) => {
+        if (!approve) {
+          results.push(toolMessage(w.id, { ok: false, cancelled: true, message: 'Dibatalkan oleh pengguna.' }));
+          return;
+        }
+        try {
+          const { result, undo } = w.prepared.apply();
+          results.push(toolMessage(w.id, result));
+          undos.push(undo);
+        } catch (error) {
+          failed += 1;
+          results.push(toolMessage(w.id, { ok: false, error: String(error?.message || error) }));
+        }
+      });
+      if (undos.length) undoRef.current.set(pending.itemId, undos);
+      updateItem(pending.itemId, { status: approve ? (failed ? 'failed' : 'done') : 'cancelled' });
+      appendApi(...pending.toolMessages, ...results);
+    },
+    [appendApi, updateItem]
+  );
+
+  const confirm = useCallback(
+    async (itemId) => {
+      if (!pendingRef.current || pendingRef.current.itemId !== itemId || abortRef.current) return;
+      closePending(true);
+      await runLoop(); // AI merangkum hasilnya
+    },
+    [closePending, runLoop]
+  );
+
+  const cancel = useCallback(
+    (itemId) => {
+      if (!pendingRef.current || pendingRef.current.itemId !== itemId || abortRef.current) return;
+      closePending(false);
+      const reply = 'Baik, perubahan tidak jadi dibuat.';
+      appendApi({ role: 'assistant', content: reply });
+      pushItem({ role: 'assistant', text: reply });
+    },
+    [appendApi, closePending, pushItem]
+  );
+
+  const undo = useCallback(
+    (itemId) => {
+      const undos = undoRef.current.get(itemId);
+      if (!undos) return;
+      undoRef.current.delete(itemId);
+      [...undos].reverse().forEach((fn) => {
+        try {
+          fn();
+        } catch (error) {
+          console.error(error);
+        }
+      });
+      updateItem(itemId, { status: 'undone' });
+      notesRef.current.push('Pengguna mengurungkan perubahan yang kamu buat sebelumnya; data sudah kembali seperti semula.');
+    },
+    [updateItem]
+  );
+
+  const send = useCallback(
+    async ({ text = '', file = null } = {}) => {
+      const clean = String(text).trim();
+      if ((!clean && !file) || abortRef.current) return;
+
+      // Kartu yang belum dijawab dianggap tidak disetujui
+      if (pendingRef.current) {
+        const { itemId, toolMessages, writes } = pendingRef.current;
+        pendingRef.current = null;
+        updateItem(itemId, { status: 'cancelled' });
+        appendApi(
+          ...toolMessages,
+          ...writes.map((w) => toolMessage(w.id, { ok: false, cancelled: true, message: 'Pengguna melanjutkan tanpa menyetujui.' }))
+        );
+      }
+
+      let content = clean;
+      let thumb = null;
+      if (file) {
+        try {
+          const { dataUrl } = await compressImage(file);
+          thumb = await makeThumbnail(file);
+          content = [
+            { type: 'text', text: clean || 'Catat transaksi dari foto struk ini.' },
+            { type: 'image_url', image_url: { url: dataUrl } },
+          ];
+        } catch (error) {
+          pushItem({ role: 'error', text: error?.message || 'Foto tidak bisa dibuka.' });
+          return;
+        }
+      }
+
+      const notes = notesRef.current.splice(0);
+      if (notes.length) {
+        const prefix = `(Catatan aplikasi: ${notes.join(' ')})\n`;
+        content = typeof content === 'string'
+          ? prefix + content
+          : content.map((p) => (p.type === 'text' ? { ...p, text: prefix + p.text } : p));
+      }
+
+      pushItem({ role: 'user', text: clean || 'Foto struk', thumb });
+      apiRef.current = repairApi(trimApi(apiRef.current));
+      appendApi({ role: 'user', content });
+      await runLoop();
+    },
+    [appendApi, pushItem, runLoop, updateItem]
+  );
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  // Ulangi permintaan terakhir setelah error (riwayat sudah berisi pesan pengguna)
+  const retry = useCallback(() => {
+    if (abortRef.current || pendingRef.current) return;
+    const last = apiRef.current[apiRef.current.length - 1];
+    if (!last || last.role === 'assistant') return;
+    runLoop();
+  }, [runLoop]);
+
+  const reset = useCallback(() => {
+    abortRef.current?.abort();
+    pendingRef.current = null;
+    undoRef.current.clear();
+    notesRef.current = [];
+    apiRef.current = [];
+    setItems([]);
+    setApiVersion((v) => v + 1);
+    clearChat();
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      items,
+      busy,
+      send,
+      confirm,
+      cancel,
+      undo,
+      canUndo: (itemId) => undoRef.current.has(itemId),
+      stop,
+      retry,
+      reset,
+    }),
+    [items, busy, send, confirm, cancel, undo, stop, retry, reset]
+  );
+
+  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
+};
+
+export default AssistantProvider;

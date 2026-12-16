@@ -4,19 +4,17 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { useTransactions } from '../../context/TransactionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getCategoryById } from '../../utils/categories';
-import { formatCurrency } from '../../utils/formatCurrency';
+import { formatCurrency, formatCompact } from '../../utils/formatCurrency';
+import { getChartTheme } from '../../utils/chartTheme';
+import EmptyState from '../ui/EmptyState';
 import './DonutChart.css';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-const DONUT_COLORS = [
-  '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6',
-  '#ec4899', '#f59e0b', '#f43f5e', '#64748b',
-];
-
 const DonutChart = () => {
   const { filteredTransactions } = useTransactions();
   const { isDark } = useTheme();
+  const theme = getChartTheme(isDark);
 
   const expenses = filteredTransactions.filter((t) => t.type === 'expense');
 
@@ -30,52 +28,37 @@ const DonutChart = () => {
 
   if (sorted.length === 0) {
     return (
-      <div className="donut-chart-empty">
-        <div className="donut-chart-empty__ring">
-          <div className="donut-chart-empty__icon-inner">
-            <svg className="donut-chart-empty__svg" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
-              <path d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-        </div>
-        <p className="donut-chart-empty__title">Belum ada data pengeluaran</p>
-        <p className="donut-chart-empty__desc">Semua transaksi pengeluaran periode ini akan tampil di sini</p>
-      </div>
+      <EmptyState
+        icon="donut_large"
+        title="Belum ada pengeluaran"
+        description="Pengeluaran periode ini akan tampil di sini."
+      />
     );
   }
 
-  const labels = sorted.map(([id]) => getCategoryById(id).label);
-  const data = sorted.map(([, v]) => v);
-  const colors = sorted.map((_, i) => DONUT_COLORS[i % DONUT_COLORS.length]);
+  const categories = sorted.map(([id]) => getCategoryById(id));
 
   const chartData = {
-    labels,
+    labels: categories.map((c) => c.label),
     datasets: [
       {
-        data,
-        backgroundColor: colors,
-        borderColor: isDark ? '#0a1d15' : '#FFFFFF',
+        data: sorted.map(([, v]) => v),
+        backgroundColor: categories.map((c) => c.color),
+        borderColor: theme.surface,
         borderWidth: 3,
-        hoverOffset: 6,
+        hoverOffset: 4,
       },
     ],
   };
 
   const options = {
-    cutout: '72%',
+    cutout: '74%',
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: isDark ? '#0a1d15' : '#0f172a',
-        borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(255,255,255,0.1)',
-        borderWidth: 1,
-        titleColor: '#fff',
-        bodyColor: '#94A3B8',
-        padding: 10,
-        cornerRadius: 8,
+        ...theme.tooltip,
         callbacks: {
           label: (ctx) => ` ${formatCurrency(ctx.raw)} (${((ctx.raw / total) * 100).toFixed(1)}%)`,
         },
@@ -85,33 +68,27 @@ const DonutChart = () => {
 
   return (
     <div className="donut-chart">
-      <div className="donut-chart__canvas-container">
-        <div className="donut-chart__canvas-wrapper">
-          <Doughnut data={chartData} options={options} />
-          <div className="donut-chart__center">
-            <p className="donut-chart__center-label">TOTAL</p>
-            <p className="donut-chart__center-value">{formatCurrency(total)}</p>
-          </div>
+      <div className="donut-chart__canvas">
+        <Doughnut data={chartData} options={options} />
+        <div className="donut-chart__center">
+          <span className="donut-chart__center-label">Total</span>
+          <span className="donut-chart__center-value ui-amount">{formatCompact(total)}</span>
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="donut-chart__legend">
+      <ul className="donut-chart__legend">
         {sorted.slice(0, 5).map(([id, value], i) => {
-          const cat = getCategoryById(id);
-          const pct = ((value / total) * 100).toFixed(0);
-          const color = DONUT_COLORS[i % DONUT_COLORS.length];
+          const cat = categories[i];
+          const pct = Math.round((value / total) * 100);
           return (
-            <div key={id} className="legend-item">
-              <div className="legend-item__left">
-                <div className="legend-item__dot" style={{ background: color }} />
-                <span className="legend-item__label">{cat.label}</span>
-              </div>
-              <span className="legend-item__pct">{pct}%</span>
-            </div>
+            <li key={id} className="donut-chart__legend-item">
+              <span className="donut-chart__dot" style={{ background: cat.color }} />
+              <span className="donut-chart__legend-label">{cat.label}</span>
+              <span className="donut-chart__legend-pct ui-amount">{pct}%</span>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 };

@@ -1,117 +1,72 @@
 .stat-card {
-  position: relative;
-  background: var(--color-surface);
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 4px 12px 0 rgba(15, 23, 42, 0.03);
-  border: 1px solid var(--color-border);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  min-height: 110px;
-  transition: all 0.2s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px -2px rgba(16, 185, 129, 0.12), 0 2px 8px -1px rgba(0, 0, 0, 0.04);
-}
-
-.stat-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stat-card__header {
-  display: flex;
-  align-items: center;
   gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
 }
 
-/* Icon Box Variants */
-.stat-card__icon-box {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+.stat-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stat-card__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.stat-card__icon-box--balance {
-  background: #ecfdf5;
-  color: #059669;
-}
-
-.stat-card__icon-box--income {
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-}
-
-.stat-card__icon-box--expense {
-  background: #fff1f2;
-  color: #f43f5e;
-}
-
-.stat-card__svg {
-  width: 20px;
-  height: 20px;
-}
-
-.stat-card__label {
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--color-surface-container);
   color: var(--color-on-surface-variant);
 }
 
-/* Decorative circle graphic on top right */
-.stat-card__deco-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  margin-right: -8px;
-  margin-top: -8px;
-  pointer-events: none;
+.stat-card__icon .material-symbols-outlined {
+  font-size: 18px;
 }
 
-.stat-card__deco-circle--neutral {
-  background: var(--color-surface-container);
-  border: 1px solid var(--color-border);
+.stat-card--income .stat-card__icon {
+  background: var(--color-income-bg);
+  color: var(--color-income);
 }
 
-.stat-card__deco-circle--mint {
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.15);
+.stat-card--expense .stat-card__icon {
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
 }
 
-.stat-card__deco-circle--rose {
-  background: rgba(244, 63, 94, 0.08);
-  border: 1px solid rgba(244, 63, 94, 0.15);
-}
-
-/* Bottom Value */
-.stat-card__bottom {
-  margin-top: 20px;
+.stat-card__label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-on-surface-variant);
 }
 
 .stat-card__value {
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 1.2;
-}
-
-.stat-card__value--slate {
   color: var(--color-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.stat-card__value--emerald {
-  color: #10b981;
-}
+.stat-card--income .stat-card__value { color: var(--color-income); }
+.stat-card--expense .stat-card__value { color: var(--color-expense); }
 
-.stat-card__value--rose {
-  color: #f43f5e;
+@media (max-width: 768px) {
+  .stat-card {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .stat-card__value {
+    font-size: 18px;
+  }
 }

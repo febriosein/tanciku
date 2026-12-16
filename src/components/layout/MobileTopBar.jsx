@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import './MobileTopBar.css';
 
@@ -6,29 +7,32 @@ const MobileTopBar = ({ onOpenSidebar }) => {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className="mobile-top-bar md:hidden">
-      <div className="mobile-top-bar__left">
-        <button 
-          className="mobile-top-bar__menu-btn" 
+    <header className="mobile-top-bar">
+      <div className="mobile-top-bar__brand">
+        <img src="/favicon.png" alt="" className="mobile-top-bar__logo" />
+        <span className="mobile-top-bar__title">Tanciku</span>
+      </div>
+      <div className="mobile-top-bar__actions">
+        <button
+          type="button"
+          className="ui-icon-btn"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'}
+        >
+          <span className="material-symbols-outlined">
+            {theme === 'dark' ? 'light_mode' : 'dark_mode'}
+          </span>
+        </button>
+        <Link to="/settings" className="ui-icon-btn" aria-label="Pengaturan">
+          <span className="material-symbols-outlined">settings</span>
+        </Link>
+        <button
+          type="button"
+          className="ui-icon-btn"
           onClick={onOpenSidebar}
           aria-label="Buka menu"
         >
           <span className="material-symbols-outlined">menu</span>
-        </button>
-        <div className="mobile-top-bar__brand">
-          <img src="/favicon.png" alt="Tanciku Logo" className="mobile-top-bar__logo-img" />
-          <h1 className="mobile-top-bar__title">Tanciku</h1>
-        </div>
-      </div>
-      <div className="mobile-top-bar__right">
-        <button
-          className="mobile-top-bar__theme-btn"
-          onClick={toggleTheme}
-          aria-label="Toggle Dark Mode"
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-            {theme === 'dark' ? 'light_mode' : 'dark_mode'}
-          </span>
         </button>
       </div>
     </header>

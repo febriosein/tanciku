@@ -1,158 +1,79 @@
-.hero-balance-card {
+/* Kartu saldo utama — satu-satunya permukaan berwarna di Beranda */
+.balance-card {
+  --bc-bg: #064e3b;
+  --bc-fg: #ffffff;
+  --bc-muted: rgba(255, 255, 255, 0.72);
+  --bc-btn: rgba(255, 255, 255, 0.12);
+  --bc-btn-hover: rgba(255, 255, 255, 0.2);
+
   position: relative;
-  border-radius: 24px;
+  padding: 24px 24px 22px;
+  border-radius: var(--radius-xl);
+  background: var(--bc-bg);
+  color: var(--bc-fg);
   overflow: hidden;
-  background: linear-gradient(135deg, #0d2a1f 0%, #092118 50%, #04120d 100%);
-  color: #ffffff;
-  padding: 28px 32px;
-  box-shadow: 0 20px 30px -10px rgba(4, 18, 13, 0.45);
-  border: 1px solid rgba(6, 95, 70, 0.35);
-  width: 100%;
-  box-sizing: border-box;
-  user-select: none;
 }
 
-@media (min-width: 1024px) {
-  .hero-balance-card {
-    padding: 34px 40px;
-    border-radius: 28px;
-  }
+[data-theme='dark'] .balance-card {
+  --bc-bg: #0f2c24;
+  --bc-muted: rgba(236, 253, 245, 0.68);
+  border: 1px solid rgba(52, 211, 153, 0.16);
 }
 
-/* Ambient glow lights */
-.hero-balance-card__glow-right {
-  position: absolute;
-  top: -60px;
-  right: -60px;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.18) 0%, transparent 70%);
-  pointer-events: none;
-  filter: blur(40px);
-}
-
-.hero-balance-card__glow-left {
-  position: absolute;
-  bottom: -60px;
-  left: -60px;
-  width: 280px;
-  height: 280px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(20, 184, 166, 0.12) 0%, transparent 70%);
-  pointer-events: none;
-  filter: blur(40px);
-}
-
-.hero-balance-card__noise {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0);
-  background-size: 24px 24px;
-  opacity: 0.4;
-  pointer-events: none;
-}
-
-.hero-balance-card__body {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 130px;
-}
-
-/* Card Header */
-.hero-balance-card__header {
+.balance-card__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
-.hero-balance-card__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #6ee7b7;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.balance-card__label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--bc-muted);
 }
 
-.hero-balance-card__pill-icon {
-  width: 15px;
-  height: 15px;
-  color: #6ee7b7;
-}
-
-.hero-balance-card__eye-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(12px);
+.balance-card__eye {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 10px;
+  background: var(--bc-btn);
+  color: var(--bc-fg);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #e2e8f0;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--transition-fast);
 }
 
-.hero-balance-card__eye-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  transform: scale(1.05);
+.balance-card__eye:hover {
+  background: var(--bc-btn-hover);
 }
 
-.hero-balance-card__eye-icon {
-  width: 16px;
-  height: 16px;
+.balance-card__eye .material-symbols-outlined {
+  font-size: 18px;
 }
 
-/* Amount Container */
-.hero-balance-card__amount-container {
-  margin: 16px 0 4px 0;
-}
-
-.hero-balance-card__amount {
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+.balance-card__amount {
+  margin-top: 6px;
+  font-size: 38px;
+  font-weight: 700;
   line-height: 1.15;
-  color: #ffffff;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  letter-spacing: -0.03em;
+  word-break: break-word;
 }
 
-@media (min-width: 640px) {
-  .hero-balance-card__amount {
-    font-size: 42px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-balance-card__amount {
-    font-size: 48px;
-  }
-}
-
-.hero-balance-card__subinfo {
-  font-size: 13px;
-  font-weight: 400;
-  color: rgba(167, 243, 208, 0.85);
+.balance-card__meta {
   margin-top: 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--bc-muted);
 }
 
-.hero-balance-card__subinfo strong {
-  color: #ffffff;
-  font-weight: 600;
+@media (max-width: 768px) {
+  .balance-card {
+    padding: 20px;
+  }
+  .balance-card__amount {
+    font-size: 30px;
+  }
 }

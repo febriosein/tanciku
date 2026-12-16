@@ -1,7 +1,10 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useRef, useState } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { parseISODate, daysAgoISO, todayISO } from '../utils/formatDate';
-import { DEFAULT_WALLETS } from '../utils/wallets';
+import { DEFAULT_WALLETS, getFallbackWallet } from '../utils/wallets';
+import { getCategoryById } from '../utils/categories';
+import { normalizeTransactions, normalizeWallets, normalizeProfile, ensureWalletsForTransactions } from '../utils/sanitize';
+import { matchesPeriod } from '../utils/period';
 
 // ===== INITIAL SAMPLE DATA =====
 const SAMPLE_TRANSACTIONS = [
@@ -27,11 +30,12 @@ const DEFAULT_PROFILE = {
   currency: 'IDR',
 };
 
-const DEFAULT_FILTER = {
+// Dihitung saat dipanggil (bukan saat modul dimuat) agar selalu memakai tanggal hari ini
+const getDefaultFilter = () => ({
   mode: 'month',
   month: new Date().getMonth(),
   year: new Date().getFullYear(),
-  startDate: daysAgoISO(30),
+  startDate: daysAgoISO(29),
   endDate: todayISO(),
   category: 'all',
   type: 'all',
@@ -40,7 +44,24 @@ const DEFAULT_FILTER = {
   minAmount: '',
   maxAmount: '',
   sortBy: 'date-desc',
+});
+
+const SORT_OPTIONS = ['date-desc', 'date-asc', 'amount-desc', 'amount-asc'];
+
+// Periode & filter selalu mulai dari "bulan ini" setiap aplikasi dibuka.
+// Hanya urutan yang diingat, supaya tidak ada filter lama yang tersembunyi.
+const restoreFilter = (saved) => {
+  const filter = getDefaultFilter();
+  if (saved && SORT_OPTIONS.includes(saved.sortBy)) filter.sortBy = saved.sortBy;
+  return filter;
 };
+
+const getDefaultWalletId = (wallets) =>
+  (wallets.find((w) => w.isDefault) || wallets[0])?.id || 'cash';
+
+// ID unik walau beberapa item dibuat pada milidetik yang sama
+const createId = (prefix = '') =>
+  `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
 
 // ===== CONTEXT =====
 const TransactionContext = createContext(null);
@@ -59,10 +80,14 @@ const transactionReducer = (state, action) => {
       };
 
     case 'ADD_TRANSACTION': {
-      const defaultWalletId = state.wallets[0]?.id || 'cash';
+      const defaultWalletId = getDefaultWalletId(state.wallets);
+      // ID boleh diberikan (mis. oleh asisten AI agar bisa diurungkan); harus unik
+      const requestedId = action.payload.id && !state.transactions.some((t) => t.id === action.payload.id)
+        ? String(action.payload.id)
+        : null;
       const newTransaction = {
         ...action.payload,
-        id: Date.now().toString(),
+        id: requestedId || createId(),
         wallet: action.payload.wallet || defaultWalletId,
       };
       return { ...state, transactions: [newTransaction, ...state.transactions] };
@@ -122,13 +147,22 @@ const transactionReducer = (state, action) => {
     }
 
     // ===== WALLET ACTIONS =====
-    case 'SET_WALLETS':
-      return { ...state, wallets: action.payload };
+    case 'SET_WALLETS': {
+      // Filter dompet yang tidak ada lagi dikembalikan ke "Semua dompet"
+      const walletStillExists = action.payload.some((w) => w.id === state.filter.wallet);
+      return {
+        ...state,
+        wallets: action.payload,
+        filter: walletStillExists ? state.filter : { ...state.filter, wallet: 'all' },
+      };
+    }
 
     case 'ADD_WALLET': {
       const newWallet = {
         ...action.payload,
-        id: action.payload.id || `wallet_${Date.now()}`,
+        id: action.payload.id && !state.wallets.some((w) => w.id === action.payload.id)
+          ? action.payload.id
+          : createId('wallet_'),
         initialBalance: Number(action.payload.initialBalance || 0),
       };
       return { ...state, wallets: [...state.wallets, newWallet] };
@@ -144,16 +178,20 @@ const transactionReducer = (state, action) => {
     }
 
     case 'DELETE_WALLET': {
-      const fallbackWalletId = state.wallets.find((w) => w.id !== action.payload)?.id || 'cash';
-      // Reassign transactions from deleted wallet to fallback
+      const fallback = getFallbackWallet(state.wallets, action.payload);
+      if (!fallback) return state; // dompet terakhir tidak boleh dihapus
+      // Transaksi tanpa field dompet dihitung sebagai 'cash', jadi ikut dipindahkan
       const remappedTransactions = state.transactions.map((t) =>
-        t.wallet === action.payload ? { ...t, wallet: fallbackWalletId } : t
+        (t.wallet || 'cash') === action.payload ? { ...t, wallet: fallback.id } : t
       );
       const filteredWallets = state.wallets.filter((w) => w.id !== action.payload);
       return {
         ...state,
         transactions: remappedTransactions,
         wallets: filteredWallets,
+        filter: state.filter.wallet === action.payload
+          ? { ...state.filter, wallet: 'all' }
+          : state.filter,
       };
     }
 
@@ -161,21 +199,41 @@ const transactionReducer = (state, action) => {
       return { ...state, filter: { ...state.filter, ...action.payload } };
 
     case 'RESET_FILTER':
-      return {
-        ...state,
-        filter: {
-          ...DEFAULT_FILTER,
-          month: new Date().getMonth(),
-          year: new Date().getFullYear(),
-        },
-      };
+      return { ...state, filter: getDefaultFilter() };
 
     case 'SET_PROFILE':
       return { ...state, profile: { ...state.profile, ...action.payload } };
 
+    // Tanggal berganti saat aplikasi masih terbuka (mis. lewat tengah malam / ganti bulan).
+    // Periode yang masih menunjuk "hari itu" ikut maju; periode yang dipilih manual tidak diubah.
+    case 'ROLL_PERIOD': {
+      const { prevToday, today } = action.payload;
+      const prev = parseISODate(prevToday);
+      const now = parseISODate(today);
+      const f = state.filter;
+      let next = null;
+      if (f.mode === 'month' && f.month === prev.getMonth() && f.year === prev.getFullYear()) {
+        next = { month: now.getMonth(), year: now.getFullYear() };
+      } else if (f.mode === 'year' && f.year === prev.getFullYear()) {
+        next = { year: now.getFullYear() };
+      } else if (f.mode === 'custom' && f.endDate === prevToday) {
+        next = { endDate: today };
+      }
+      return next ? { ...state, filter: { ...f, ...next } } : state;
+    }
+
     default:
       return state;
   }
+};
+
+// Setiap transaksi harus punya dompet di daftar dompet. Kalau tidak (mis. dari impor),
+// dompetnya dibuat otomatis supaya Total saldo selalu cocok dengan Pemasukan − Pengeluaran.
+const reducerWithWalletGuard = (state, action) => {
+  const next = transactionReducer(state, action);
+  if (next.transactions === state.transactions && next.wallets === state.wallets) return next;
+  const wallets = ensureWalletsForTransactions(next.wallets, next.transactions);
+  return wallets === next.wallets ? next : { ...next, wallets };
 };
 
 // ===== INITIAL STATE =====
@@ -183,38 +241,81 @@ const initialState = {
   transactions: [],
   wallets: DEFAULT_WALLETS,
   profile: DEFAULT_PROFILE,
-  filter: DEFAULT_FILTER,
+  filter: getDefaultFilter(),
+};
+
+const STORAGE_KEYS = {
+  transactions: 'tanciku_transactions',
+  wallets: 'tanciku_wallets',
+  profile: 'tanciku_profile',
+};
+
+const parseStored = (raw) => {
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 };
 
 // ===== PROVIDER =====
 export const TransactionProvider = ({ children }) => {
-  const [savedTransactions, setSavedTransactions] = useLocalStorage(
-    'tanciku_transactions',
-    []
-  );
+  const [savedTransactions, setSavedTransactions] = useLocalStorage(STORAGE_KEYS.transactions, []);
+  const [savedWallets, setSavedWallets] = useLocalStorage(STORAGE_KEYS.wallets, DEFAULT_WALLETS);
+  const [savedProfile, setSavedProfile] = useLocalStorage(STORAGE_KEYS.profile, DEFAULT_PROFILE);
+  const [savedFilter, setSavedFilter] = useLocalStorage('tanciku_filter', null);
 
-  const [savedWallets, setSavedWallets] = useLocalStorage(
-    'tanciku_wallets',
-    DEFAULT_WALLETS
-  );
-
-  const [savedProfile, setSavedProfile] = useLocalStorage(
-    'tanciku_profile',
-    DEFAULT_PROFILE
-  );
-
-  const [savedFilter, setSavedFilter] = useLocalStorage(
-    'tanciku_filter',
-    DEFAULT_FILTER
-  );
-
-  const [state, dispatch] = useReducer(transactionReducer, {
-    ...initialState,
-    transactions: savedTransactions,
-    wallets: savedWallets,
-    profile: savedProfile,
-    filter: { ...DEFAULT_FILTER, ...(savedFilter || {}) },
+  // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash
+  const [state, dispatch] = useReducer(reducerWithWalletGuard, null, () => {
+    const transactions = normalizeTransactions(savedTransactions).items;
+    return {
+      ...initialState,
+      transactions,
+      wallets: ensureWalletsForTransactions(normalizeWallets(savedWallets), transactions),
+      profile: normalizeProfile(savedProfile),
+      filter: restoreFilter(savedFilter),
+    };
   });
+
+  // Pantau pergantian tanggal selama aplikasi terbuka (tengah malam, ganti bulan/tahun)
+  const [today, setToday] = useState(todayISO);
+  const prevTodayRef = useRef(today);
+
+  useEffect(() => {
+    const check = () => setToday(todayISO());
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    const timer = setInterval(check, 30 * 1000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevTodayRef.current !== today) {
+      dispatch({ type: 'ROLL_PERIOD', payload: { prevToday: prevTodayRef.current, today } });
+      prevTodayRef.current = today;
+    }
+  }, [today]);
+
+  // Sinkron dengan tab/jendela lain yang membuka Tanciku bersamaan
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.storageArea !== window.localStorage) return;
+      if (e.key === STORAGE_KEYS.transactions) {
+        dispatch({ type: 'SET_TRANSACTIONS', payload: normalizeTransactions(parseStored(e.newValue)).items });
+      } else if (e.key === STORAGE_KEYS.wallets) {
+        dispatch({ type: 'SET_WALLETS', payload: normalizeWallets(parseStored(e.newValue)) });
+      } else if (e.key === STORAGE_KEYS.profile) {
+        dispatch({ type: 'SET_PROFILE', payload: normalizeProfile(parseStored(e.newValue)) });
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // Sync to localStorage
   useEffect(() => {
@@ -234,26 +335,11 @@ export const TransactionProvider = ({ children }) => {
   }, [state.filter, setSavedFilter]);
 
   // Derived: filtered transactions based on active filter mode
-  const filteredTransactions = state.transactions.filter((t) => {
-    const date = parseISODate(t.date);
-    const dateISO = t.date;
+  const searchQuery = (state.filter.search || '').trim().toLowerCase();
+  const walletLabels = Object.fromEntries(state.wallets.map((w) => [w.id, (w.label || '').toLowerCase()]));
 
-    let matchTime = true;
-    if (state.filter.mode === 'month') {
-      matchTime = date.getMonth() === state.filter.month && date.getFullYear() === state.filter.year;
-    } else if (state.filter.mode === '7days') {
-      const sevenDaysAgo = daysAgoISO(7);
-      matchTime = dateISO >= sevenDaysAgo && dateISO <= todayISO();
-    } else if (state.filter.mode === '30days') {
-      const thirtyDaysAgo = daysAgoISO(30);
-      matchTime = dateISO >= thirtyDaysAgo && dateISO <= todayISO();
-    } else if (state.filter.mode === 'year') {
-      matchTime = date.getFullYear() === state.filter.year;
-    } else if (state.filter.mode === 'custom') {
-      matchTime = dateISO >= state.filter.startDate && dateISO <= state.filter.endDate;
-    } else if (state.filter.mode === 'all') {
-      matchTime = true;
-    }
+  const filteredTransactions = state.transactions.filter((t) => {
+    const matchTime = matchesPeriod(t.date, state.filter, today);
 
     const matchCategory =
       state.filter.category === 'all' || t.category === state.filter.category;
@@ -264,10 +350,12 @@ export const TransactionProvider = ({ children }) => {
     const matchWallet =
       !state.filter.wallet || state.filter.wallet === 'all' || (t.wallet || 'cash') === state.filter.wallet;
 
+    // Cari di catatan, nama kategori (yang dilihat pengguna), dan nama dompet
     const matchSearch =
-      !state.filter.search ||
-      t.note.toLowerCase().includes(state.filter.search.toLowerCase()) ||
-      t.category.toLowerCase().includes(state.filter.search.toLowerCase());
+      !searchQuery ||
+      String(t.note || '').toLowerCase().includes(searchQuery) ||
+      getCategoryById(t.category).label.toLowerCase().includes(searchQuery) ||
+      (walletLabels[t.wallet || 'cash'] || '').includes(searchQuery);
 
     const matchMinAmount =
       !state.filter.minAmount || t.amount >= Number(state.filter.minAmount);
@@ -347,6 +435,7 @@ export const TransactionProvider = ({ children }) => {
     totalCombinedBalance,
     profile: state.profile,
     filter: state.filter,
+    today,
     summary: { income, expense, balance },
     dispatch,
   };

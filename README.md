@@ -1,16 +1,66 @@
-# React + Vite
+# Tanciku
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplikasi pencatat keuangan pribadi (PWA) berbasis React + Vite. Data tersimpan di perangkat
+(localStorage) dan aplikasi tetap bisa dipakai offline. Fitur AI opsional memakai provider
+[Deploy](https://docs.deploy.com) (model `deepseek-ai/deepseek-v4.1-flash-1214`).
 
-Currently, two official plugins are available:
+## Menjalankan di komputer
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm ci
+npm run dev
+```
 
-## React Compiler
+> Bila folder proyek berada di jalur yang mengandung `&` (mis. `Proyek Coding & Video`),
+> `npm run dev` gagal di Windows. Jalankan langsung: `node node_modules/vite/bin/vite.js`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Fitur AI
 
-## Expanding the Oxlint configuration
+- **Foto struk** dan **Suara** di form "Transaksi baru" — mengisi form otomatis, pengguna tetap menekan Simpan.
+- **Asisten** (menu Asisten) — tanya data keuangan, catat/ubah/hapus transaksi & dompet, atur filter,
+  halaman, dan tema. Setiap perubahan data menunggu tombol **Setujui** dan bisa diurungkan.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+### Cara kerjanya
+
+Server Deploy tidak mengizinkan panggilan langsung dari browser (CORS) dan API key tidak boleh
+ada di kode aplikasi. Karena itu aplikasi memanggil proxy di server sendiri:
+
+| Lingkungan | Proxy | Kunci yang dipakai |
+|---|---|---|
+| `npm run dev` / `npm run preview` | plugin Vite (`server/viteAiProxy.js`) | `DEPLOY_API_KEY` di `.env.local` |
+| Vercel | fungsi `api/ai.js` + `vercel.json` | `DEPLOY_API_KEY` di Environment Variables Vercel |
+
+Kunci yang dimasukkan pengguna di **Pengaturan → Asisten AI** (tersimpan di perangkat) selalu
+didahulukan daripada kunci server. Logika proxy ada di `server/aiProxy.js`.
+
+### Kunci untuk pengembangan lokal
+
+Buat file `.env.local` di akar proyek (sudah diabaikan git):
+
+```
+DEPLOY_API_KEY=isi-kunci-anda
+```
+
+Tanpa awalan `VITE_`, jadi kunci ini **tidak** pernah ikut ke kode browser atau hasil build.
+
+## Deploy ke Vercel
+
+1. Push repo ke GitHub; Vercel membangun otomatis (preset **Vite**, output `dist`).
+2. `vercel.json` sudah mengatur:
+   - `/api/ai/*` → fungsi `api/ai.js` (maks. 60 detik),
+   - semua alamat lain → `index.html`, supaya `/transactions`, `/assistant`, dll. tidak 404 saat di-refresh.
+3. Pilih salah satu cara pemakaian kunci AI:
+   - **Kunci di server** — Vercel → Project → Settings → Environment Variables → tambahkan
+     `DEPLOY_API_KEY` (Production & Preview), lalu **Redeploy**. Semua pengunjung situs bisa memakai
+     AI dengan kunci ini dan biayanya ditanggung pemilik kunci.
+   - **Kunci per perangkat** — jangan isi variabel apa pun; tiap pengguna menempelkan API key di
+     Pengaturan → Asisten AI.
+4. Periksa: buka `https://<domain-anda>/api/ai/status` → harus berisi `{"ok":true,...}`.
+
+Proxy hanya melayani `chat/completions` untuk model Deploy yang diizinkan, menolak permintaan dari
+situs lain (header `Origin`), dan membatasi ukuran permintaan 4 MB.
+
+## Privasi
+
+Pesan chat, foto struk, dan data transaksi yang diminta asisten dikirim ke Deploy (server di AS)
+untuk diproses. Riwayat chat hanya disimpan di perangkat. Fitur lain tidak mengirim data ke mana pun.

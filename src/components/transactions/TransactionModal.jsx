@@ -2,13 +2,22 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
 import { useToast } from '../../context/ToastContext';
 import { CATEGORIES } from '../../utils/categories';
-import { todayISO } from '../../utils/formatDate';
+import { todayISO, parseISODate } from '../../utils/formatDate';
+import { matchesPeriod, monthLabelOf } from '../../utils/period';
 import { evaluateMathExpression, isMathExpression } from '../../utils/calculator';
 import Modal from '../ui/Modal';
+import AiQuickFill from '../ai/AiQuickFill';
+import { useNavigate } from 'react-router-dom';
 import './TransactionModal.css';
 
 const QUICK_AMOUNTS = [5000, 10000, 20000, 50000, 100000, 500000];
-const OPERATORS = ['+', '-', '×', '÷'];
+const MAX_INPUT_AMOUNT = 1_000_000_000_000; // Rp 1 triliun
+const OPERATORS = [
+  { label: '+', value: '+' },
+  { label: '−', value: '-' },
+  { label: '×', value: '*' },
+  { label: '÷', value: '/' },
+];
 
 const NOTE_SUGGESTIONS = {
   food: ['Makan Siang', 'Kopi & Snack', 'Makan Malam', 'Belanja Dapur'],
@@ -34,81 +43,91 @@ const getYesterdayISO = () => {
 
 const formatDisplayAmount = (val) => {
   if (!val) return '';
-  if (isMathExpression(String(val))) {
-    return String(val);
-  }
+  if (isMathExpression(String(val))) return String(val);
   const num = Number(val);
   return isNaN(num) ? String(val) : num.toLocaleString('id-ID');
 };
 
-/* =============================================
-   MOBILE FULL-SCREEN COMPONENT
-   ============================================= */
-const MobileAddTransaction = ({ isOpen, onClose, transaction, isDuplicate = false, onSubmit, wallets }) => {
-  const isEditing = !!transaction && !isDuplicate;
-  const defaultWalletId = wallets[0]?.id || 'cash';
-  const [form, setForm] = useState({
+const buildInitialForm = (transaction, isDuplicate, defaultWalletId) => {
+  if (transaction) {
+    return {
+      ...transaction,
+      id: isDuplicate ? undefined : transaction.id,
+      amount: String(transaction.amount),
+      wallet: transaction.wallet || defaultWalletId,
+      date: isDuplicate ? todayISO() : (transaction.date || todayISO()),
+    };
+  }
+  return {
     type: 'expense',
     amount: '',
     category: 'food',
     wallet: defaultWalletId,
     date: todayISO(),
     note: '',
-  });
+  };
+};
+
+/* =============================================
+   FORM (dipakai di mobile & desktop)
+   Hanya di-mount saat terbuka, jadi state selalu segar.
+   ============================================= */
+const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose, isMobile, title }) => {
+  const isEditing = !!transaction && !isDuplicate;
+  const defaultWalletId = wallets[0]?.id || 'cash';
+  const [form, setForm] = useState(() => buildInitialForm(transaction, isDuplicate, defaultWalletId));
   const [error, setError] = useState('');
+  const [dateError, setDateError] = useState('');
   const amountInputRef = useRef(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (transaction) {
-      setForm({
-        ...transaction,
-        id: isDuplicate ? undefined : transaction.id,
-        amount: String(transaction.amount),
-        wallet: transaction.wallet || defaultWalletId,
-        date: isDuplicate ? todayISO() : (transaction.date || todayISO()),
-      });
-    } else {
-      setForm({
-        type: 'expense',
-        amount: '',
-        category: 'food',
-        wallet: defaultWalletId,
-        date: todayISO(),
-        note: '',
-      });
-    }
-    setError('');
-    setTimeout(() => amountInputRef.current?.focus(), 200);
-  }, [transaction, isDuplicate, isOpen, defaultWalletId]);
+    const t = setTimeout(() => amountInputRef.current?.focus(), isMobile ? 200 : 50);
+    return () => clearTimeout(t);
+  }, [isMobile]);
 
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [isOpen]);
+  const update = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const navigate = useNavigate();
+
+  // Isi form dari hasil AI (foto struk / suara) — pengguna tetap memeriksa lalu menyimpan
+  const applyDraft = (draft) => {
+    update({
+      type: draft.type,
+      amount: String(draft.amount),
+      category: draft.category,
+      wallet: draft.wallet,
+      date: draft.date,
+      note: draft.note,
+    });
+    setError('');
+    setDateError('');
+  };
+
+  // Beberapa transaksi dalam satu ucapan → teruskan ke Asisten untuk dicatat sekaligus
+  const handleMultiple = (text) => {
+    onClose();
+    navigate('/assistant', { state: { prompt: text } });
+  };
 
   const handleTypeChange = (type) => {
-    const defaultCat = type === 'income' ? 'salary' : 'food';
-    setForm((f) => ({ ...f, type, category: defaultCat }));
+    if (type === form.type) return;
+    update({ type, category: type === 'income' ? 'salary' : 'food' });
   };
 
   const handleAmountChange = (e) => {
-    const raw = e.target.value;
-    const sanitized = raw.replace(/[^0-9+\-*/xX÷\s]/g, '');
-    setForm((f) => ({ ...f, amount: sanitized }));
+    const sanitized = e.target.value.replace(/[^0-9+\-*/xX÷\s]/g, '');
+    update({ amount: sanitized });
     if (error) setError('');
   };
 
   const handleAddQuickAmount = (val) => {
-    const current = Number(form.amount || 0);
-    if (!isMathExpression(String(form.amount))) {
-      setForm((f) => ({ ...f, amount: String(current + val) }));
+    const current = String(form.amount || '').trim();
+    if (/[+\-*xX/÷]$/.test(current)) {
+      // Sudah diakhiri operator (mis. "5000 −"): cukup tambahkan angkanya
+      update({ amount: `${current} ${val}` });
+    } else if (!isMathExpression(current)) {
+      update({ amount: String(Number(current || 0) + val) });
     } else {
-      setForm((f) => ({ ...f, amount: `${form.amount} + ${val}` }));
+      update({ amount: `${current} + ${val}` });
     }
     if (error) setError('');
   };
@@ -117,25 +136,28 @@ const MobileAddTransaction = ({ isOpen, onClose, transaction, isDuplicate = fals
     const current = form.amount.trim();
     if (!current) return;
     if (/[+\-*xX/÷]$/.test(current)) {
-      setForm((f) => ({ ...f, amount: `${current.slice(0, -1)} ${op} ` }));
+      update({ amount: `${current.slice(0, -1)} ${op} ` });
     } else {
-      setForm((f) => ({ ...f, amount: `${current} ${op} ` }));
+      update({ amount: `${current} ${op} ` });
     }
+    amountInputRef.current?.focus();
   };
 
   const handleCalculate = () => {
     if (!isMathExpression(String(form.amount))) return;
     const evaluated = evaluateMathExpression(form.amount);
     if (evaluated !== null && evaluated > 0) {
-      setForm((f) => ({ ...f, amount: String(evaluated) }));
+      update({ amount: String(evaluated) });
       setError('');
     } else {
-      setError('Format hitungan matematika tidak valid');
+      setError('Hitungan tidak valid');
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = (e) => {
+    e?.preventDefault();
     let finalAmount = form.amount;
+
     if (isMathExpression(String(form.amount))) {
       const calculated = evaluateMathExpression(form.amount);
       if (calculated === null || calculated <= 0) {
@@ -153,7 +175,25 @@ const MobileAddTransaction = ({ isOpen, onClose, transaction, isDuplicate = fals
       return;
     }
 
-    onSubmit({ ...form, amount: numAmount });
+    if (numAmount > MAX_INPUT_AMOUNT) {
+      setError('Nominal terlalu besar (maksimal Rp 1 triliun)');
+      amountInputRef.current?.focus();
+      return;
+    }
+
+    // Tanggal wajib & valid (input tanggal bisa dikosongkan dengan Backspace)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date || '')) {
+      setDateError('Pilih tanggal transaksi');
+      return;
+    }
+
+    // Tanggal masa depan tidak dicatat (dibaca ulang saat simpan, kalau lewat tengah malam)
+    if (form.date > todayISO()) {
+      setDateError('Tanggal tidak boleh melewati hari ini');
+      return;
+    }
+
+    onSubmit({ ...form, amount: Math.round(numAmount) });
     onClose();
   };
 
@@ -161,240 +201,263 @@ const MobileAddTransaction = ({ isOpen, onClose, transaction, isDuplicate = fals
   const suggestions = NOTE_SUGGESTIONS[form.category] || [];
   const todayStr = todayISO();
   const yesterdayStr = getYesterdayISO();
+  const isExpression = isMathExpression(String(form.amount));
+  const mathPreview = isExpression ? evaluateMathExpression(form.amount) : null;
+  const isCustomDate = form.date !== todayStr && form.date !== yesterdayStr;
 
-  const mathPreview = isMathExpression(String(form.amount))
-    ? evaluateMathExpression(form.amount)
-    : null;
+  let submitLabel = 'Simpan';
+  if (isEditing) submitLabel = 'Simpan perubahan';
+  if (form.amount && !isExpression) submitLabel += ` · Rp ${formatDisplayAmount(form.amount)}`;
 
-  if (!isOpen) return null;
+  const fields = (
+    <>
+      {/* Isi otomatis dengan AI (hanya untuk transaksi baru) */}
+      {!transaction && (
+        <AiQuickFill wallets={wallets} onFill={applyDraft} onMultiple={handleMultiple} />
+      )}
 
-  return (
-    <div className="ms-overlay">
-      {/* ── Header ── */}
-      <div className={`ms-header ms-header--${form.type}`}>
-        <button className="ms-close-btn" onClick={onClose} aria-label="Tutup">
-          <span className="material-symbols-outlined">close</span>
+      {/* Jenis */}
+      <div className="ui-segmented tx-form__type" role="tablist" aria-label="Jenis transaksi">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={form.type === 'expense'}
+          className={`ui-segmented__item ${form.type === 'expense' ? 'ui-segmented__item--active tx-form__type--expense' : ''}`}
+          onClick={() => handleTypeChange('expense')}
+        >
+          Pengeluaran
         </button>
-        <span className="ms-header-title">
-          {isDuplicate ? 'Duplikat Transaksi' : isEditing ? 'Edit Transaksi' : 'Transaksi Baru'}
-        </span>
-        <div className="ms-header-spacer" />
+        <button
+          type="button"
+          role="tab"
+          aria-selected={form.type === 'income'}
+          className={`ui-segmented__item ${form.type === 'income' ? 'ui-segmented__item--active tx-form__type--income' : ''}`}
+          onClick={() => handleTypeChange('income')}
+        >
+          Pemasukan
+        </button>
       </div>
 
-      {/* ── Scrollable Body ── */}
-      <div className="ms-body">
-        {/* Type Toggle */}
-        <div className="ms-type-toggle">
-          <button
-            className={`ms-type-btn ${form.type === 'expense' ? 'ms-type-btn--active-expense' : ''}`}
-            onClick={() => handleTypeChange('expense')}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>trending_down</span>
-            Pengeluaran
-          </button>
-          <button
-            className={`ms-type-btn ${form.type === 'income' ? 'ms-type-btn--active-income' : ''}`}
-            onClick={() => handleTypeChange('income')}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>trending_up</span>
-            Pemasukan
-          </button>
+      {/* Nominal + kalkulator */}
+      <div className={`tx-amount tx-amount--${form.type} ${error ? 'tx-amount--error' : ''}`}>
+        <label className="sr-only" htmlFor="tx-amount-input">Nominal</label>
+        <div className="tx-amount__row">
+          <span className="tx-amount__currency">Rp</span>
+          <input
+            ref={amountInputRef}
+            id="tx-amount-input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="tx-amount__input ui-amount"
+            placeholder="0"
+            value={formatDisplayAmount(form.amount)}
+            onChange={handleAmountChange}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              if (isExpression) handleCalculate();
+              else handleSubmit();
+            }}
+          />
+          {form.amount && (
+            <button
+              type="button"
+              className="ui-icon-btn ui-icon-btn--sm"
+              onClick={() => { update({ amount: '' }); amountInputRef.current?.focus(); }}
+              aria-label="Hapus nominal"
+            >
+              <span className="material-symbols-outlined">backspace</span>
+            </button>
+          )}
         </div>
 
-        {/* Amount Hero & Mini Calculator */}
-        <div className={`ms-amount-box ms-amount-box--${form.type} ${error ? 'ms-amount-box--error' : ''}`}>
-          <div className="ms-amount-top">
-            <span className="ms-amount-label">NOMINAL TRANSAKSI</span>
-            {mathPreview !== null && (
-              <button type="button" className="calc-preview-btn" onClick={handleCalculate}>
-                = Rp {mathPreview.toLocaleString('id-ID')} (Hitung)
-              </button>
-            )}
-          </div>
+        {mathPreview !== null && (
+          <button type="button" className="tx-amount__preview" onClick={handleCalculate}>
+            = Rp {mathPreview.toLocaleString('id-ID')}
+            <span className="tx-amount__preview-action">Hitung</span>
+          </button>
+        )}
 
-          <div className="ms-amount-row">
-            <span className="ms-amount-rp">Rp</span>
-            <input
-              ref={amountInputRef}
-              id="ms-amount-input"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              className="ms-amount-input"
-              placeholder="0"
-              value={formatDisplayAmount(form.amount)}
-              onChange={handleAmountChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (isMathExpression(String(form.amount))) {
-                    handleCalculate();
-                  } else {
-                    handleSubmit();
-                  }
-                }
-              }}
-            />
-            {form.amount && (
-              <button
-                className="ms-amount-clear"
-                onClick={() => setForm((f) => ({ ...f, amount: '' }))}
-                aria-label="Hapus"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>backspace</span>
-              </button>
-            )}
-          </div>
-          {error && <p className="ms-error">{error}</p>}
+        {error && <p className="tx-amount__error" role="alert">{error}</p>}
 
-          {/* Calculator operators */}
-          <div className="calc-ops-row">
-            {OPERATORS.map((op) => (
-              <button
-                key={op}
-                type="button"
-                className="calc-op-btn"
-                onClick={() => handleAddOperator(op === '×' ? '*' : op === '÷' ? '/' : op)}
-              >
-                {op}
-              </button>
-            ))}
-            {isMathExpression(String(form.amount)) && (
-              <button type="button" className="calc-op-btn calc-op-btn--equal" onClick={handleCalculate}>
-                =
-              </button>
-            )}
-          </div>
-
-          {/* Quick Amount Chips */}
-          <div className="ms-quick-chips">
+        <div className="tx-amount__tools">
+          <div className="tx-amount__chips">
             {QUICK_AMOUNTS.map((val) => (
-              <button
-                key={val}
-                className="ms-quick-chip"
-                onClick={() => handleAddQuickAmount(val)}
-              >
+              <button key={val} type="button" className="tx-chip" onClick={() => handleAddQuickAmount(val)}>
                 +{val >= 1000 ? `${val / 1000}rb` : val}
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Wallet / Account Selector */}
-        <div className="ms-section">
-          <p className="ms-section-label">METODE PEMBAYARAN / DOMPET</p>
-          <div className="ms-wallet-grid">
-            {wallets.map((w) => (
+          <div className="tx-amount__ops" aria-label="Kalkulator">
+            {OPERATORS.map((op) => (
               <button
-                key={w.id}
+                key={op.value}
                 type="button"
-                className={`ms-wallet-btn ${form.wallet === w.id ? 'ms-wallet-btn--active' : ''}`}
-                onClick={() => setForm((f) => ({ ...f, wallet: w.id }))}
+                className="tx-op"
+                onClick={() => handleAddOperator(op.value)}
+                aria-label={`Operator ${op.label}`}
               >
-                <span className="material-symbols-outlined ms-wallet-icon" style={{ color: w.color }}>
-                  {w.icon}
-                </span>
-                <span className="ms-wallet-label">{w.label}</span>
+                {op.label}
               </button>
             ))}
-          </div>
-        </div>
-
-        {/* Category */}
-        <div className="ms-section">
-          <p className="ms-section-label">KATEGORI</p>
-          <div className="ms-cat-grid">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                className={`ms-cat-btn ${form.category === cat.id ? 'ms-cat-btn--active' : ''}`}
-                style={{ '--c': cat.color }}
-                onClick={() => setForm((f) => ({ ...f, category: cat.id }))}
-              >
-                <span className="ms-cat-icon">{cat.icon}</span>
-                <span className="ms-cat-label">{cat.label}</span>
+            {isExpression && (
+              <button type="button" className="tx-op tx-op--equal" onClick={handleCalculate} aria-label="Hitung">
+                =
               </button>
-            ))}
+            )}
           </div>
         </div>
+      </div>
 
-        {/* Note */}
-        <div className="ms-section">
-          <p className="ms-section-label">CATATAN <span className="ms-optional">(opsional)</span></p>
+      {/* Kategori */}
+      <fieldset className="tx-field">
+        <legend className="ui-label">Kategori</legend>
+        <div className="tx-categories">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              className={`tx-category ${form.category === cat.id ? 'tx-category--active' : ''}`}
+              style={{ '--c': cat.color }}
+              onClick={() => update({ category: cat.id })}
+              aria-pressed={form.category === cat.id}
+            >
+              <span className="tx-category__icon" aria-hidden="true">{cat.icon}</span>
+              <span className="tx-category__label">{cat.label}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Dompet */}
+      <fieldset className="tx-field">
+        <legend className="ui-label">Dompet</legend>
+        <div className="tx-wallets">
+          {wallets.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className={`tx-wallet ${form.wallet === w.id ? 'tx-wallet--active' : ''}`}
+              style={{ '--w-color': w.color }}
+              onClick={() => update({ wallet: w.id })}
+              aria-pressed={form.wallet === w.id}
+            >
+              <span className="material-symbols-outlined tx-wallet__icon" aria-hidden="true">{w.icon}</span>
+              <span>{w.label}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Tanggal */}
+      <fieldset className="tx-field">
+        <legend className="ui-label">Tanggal</legend>
+        <div className="tx-dates">
+          <button
+            type="button"
+            className={`tx-chip tx-chip--lg ${form.date === todayStr ? 'tx-chip--active' : ''}`}
+            onClick={() => { update({ date: todayStr }); setDateError(''); }}
+          >
+            Hari ini
+          </button>
+          <button
+            type="button"
+            className={`tx-chip tx-chip--lg ${form.date === yesterdayStr ? 'tx-chip--active' : ''}`}
+            onClick={() => { update({ date: yesterdayStr }); setDateError(''); }}
+          >
+            Kemarin
+          </button>
           <input
-            type="text"
-            className="ms-note-input"
-            placeholder="Tambah catatan..."
-            value={form.note}
-            onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-            maxLength={80}
+            type="date"
+            className={`ui-input tx-dates__input ${isCustomDate && form.date ? 'tx-dates__input--active' : ''} ${dateError ? 'tx-dates__input--error' : ''}`}
+            value={form.date}
+            max={todayStr}
+            required
+            onChange={(e) => { update({ date: e.target.value }); setDateError(''); }}
+            aria-label="Pilih tanggal"
+            aria-invalid={!!dateError}
           />
-          {suggestions.length > 0 && (
-            <div className="ms-suggestions">
-              {suggestions.map((s) => (
-                <button key={s} className="ms-suggestion-chip" onClick={() => setForm((f) => ({ ...f, note: s }))}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+        {dateError && <p className="tx-amount__error" role="alert">{dateError}</p>}
+      </fieldset>
 
-        {/* Date */}
-        <div className="ms-section">
-          <p className="ms-section-label">TANGGAL</p>
-          <div className="ms-date-row">
-            <button
-              className={`ms-date-chip ${form.date === todayStr ? 'ms-date-chip--active' : ''}`}
-              onClick={() => setForm((f) => ({ ...f, date: todayStr }))}
-            >Hari Ini</button>
-            <button
-              className={`ms-date-chip ${form.date === yesterdayStr ? 'ms-date-chip--active' : ''}`}
-              onClick={() => setForm((f) => ({ ...f, date: yesterdayStr }))}
-            >Kemarin</button>
-            <input
-              type="date"
-              className="ms-date-input"
-              value={form.date}
-              max={todayStr}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-            />
+      {/* Catatan */}
+      <div className="tx-field">
+        <label className="ui-label" htmlFor="tx-note-input">Catatan</label>
+        <input
+          id="tx-note-input"
+          type="text"
+          className="ui-input"
+          placeholder="Opsional"
+          value={form.note}
+          onChange={(e) => update({ note: e.target.value })}
+          maxLength={100}
+        />
+        {suggestions.length > 0 && (
+          <div className="tx-suggestions">
+            {suggestions.map((s) => (
+              <button key={s} type="button" className="tx-chip" onClick={() => update({ note: s })}>
+                {s}
+              </button>
+            ))}
           </div>
-        </div>
-        <div style={{ height: '100px' }} />
+        )}
       </div>
+    </>
+  );
 
-      {/* ── Sticky Submit ── */}
-      <div className="ms-footer">
-        <button
-          className={`ms-submit-btn ms-submit-btn--${form.type}`}
-          onClick={handleSubmit}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-            {isEditing ? 'save' : 'add_circle'}
-          </span>
-          <span>
-            {isEditing
-              ? 'Simpan Perubahan'
-              : form.type === 'income' ? 'Simpan Pemasukan' : 'Simpan Pengeluaran'}
-          </span>
-          {form.amount && !isMathExpression(String(form.amount)) && (
-            <span className="ms-submit-amount">• Rp {formatDisplayAmount(form.amount)}</span>
-          )}
-        </button>
-      </div>
-    </div>
+  const submitButton = (
+    <button type="submit" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block tx-form__submit ui-amount">
+      {submitLabel}
+    </button>
+  );
+
+  if (isMobile) {
+    return (
+      <form className="tx-sheet" onSubmit={handleSubmit} noValidate role="dialog" aria-modal="true" aria-label={title}>
+        <header className="tx-sheet__header">
+          <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+          <h2 className="tx-sheet__title">{title}</h2>
+          <span className="tx-sheet__spacer" />
+        </header>
+        <div className="tx-sheet__body tx-form">{fields}</div>
+        <div className="tx-sheet__footer">{submitButton}</div>
+      </form>
+    );
+  }
+
+  return (
+    <form className="tx-form" onSubmit={handleSubmit} noValidate>
+      {fields}
+      <div className="tx-form__footer">{submitButton}</div>
+    </form>
   );
 };
 
+/* Lapisan layar penuh untuk mobile: kunci scroll & tombol Escape */
+const MobileSheet = ({ onClose, children }) => {
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  return children;
+};
+
 /* =============================================
-   MAIN EXPORT — auto-switches mobile vs desktop
+   EXPORT — otomatis memilih mobile vs desktop
    ============================================= */
 const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false }) => {
-  const { dispatch, wallets } = useTransactions();
+  const { dispatch, wallets, filter } = useTransactions();
   const toast = useToast();
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
@@ -405,358 +468,46 @@ const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false })
   }, []);
 
   const handleSubmit = (payload) => {
-    if (transaction && !isDuplicate) {
-      dispatch({ type: 'UPDATE_TRANSACTION', payload });
-      toast.success('Transaksi berhasil diperbarui!');
+    const isUpdate = transaction && !isDuplicate;
+    dispatch({ type: isUpdate ? 'UPDATE_TRANSACTION' : 'ADD_TRANSACTION', payload });
+    const message = isUpdate ? 'Transaksi diperbarui' : isDuplicate ? 'Transaksi diduplikat' : 'Transaksi ditambahkan';
+
+    // Kalau tanggalnya di luar periode yang sedang tampil, beri tahu & tawarkan pindah ke bulannya —
+    // supaya tidak terlihat seperti angka Pemasukan/Pengeluaran "tidak berubah"
+    if (!matchesPeriod(payload.date, filter)) {
+      const d = parseISODate(payload.date);
+      toast.show({
+        type: 'info',
+        message: `${message} di ${monthLabelOf(payload.date)} — tidak tampil di periode ini`,
+        duration: 6000,
+        actionText: 'Lihat',
+        onAction: () => dispatch({
+          type: 'SET_FILTER',
+          payload: { mode: 'month', month: d.getMonth(), year: d.getFullYear() },
+        }),
+      });
     } else {
-      dispatch({ type: 'ADD_TRANSACTION', payload });
-      toast.success(isDuplicate ? 'Transaksi berhasil diduplikat!' : 'Transaksi baru berhasil ditambahkan!');
+      toast.success(message);
     }
   };
 
+  const isEditing = !!transaction && !isDuplicate;
+  const title = isDuplicate ? 'Duplikat transaksi' : isEditing ? 'Edit transaksi' : 'Transaksi baru';
+
+  const formProps = { transaction, isDuplicate, wallets, onSubmit: handleSubmit, onClose, title };
+
   if (isMobile) {
+    if (!isOpen) return null;
     return (
-      <MobileAddTransaction
-        isOpen={isOpen}
-        onClose={onClose}
-        transaction={transaction}
-        isDuplicate={isDuplicate}
-        onSubmit={handleSubmit}
-        wallets={wallets}
-      />
+      <MobileSheet onClose={onClose}>
+        <TransactionForm {...formProps} isMobile />
+      </MobileSheet>
     );
   }
 
   return (
-    <DesktopTransactionModal
-      isOpen={isOpen}
-      onClose={onClose}
-      transaction={transaction}
-      isDuplicate={isDuplicate}
-      onSubmit={handleSubmit}
-      wallets={wallets}
-    />
-  );
-};
-
-/* =============================================
-   DESKTOP MODAL COMPONENT
-   ============================================= */
-const DesktopTransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false, onSubmit, wallets }) => {
-  const isEditing = !!transaction && !isDuplicate;
-  const defaultWalletId = wallets[0]?.id || 'cash';
-  const [form, setForm] = useState({
-    type: 'expense',
-    amount: '',
-    category: 'food',
-    wallet: defaultWalletId,
-    date: todayISO(),
-    note: '',
-  });
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (transaction) {
-      setForm({
-        ...transaction,
-        id: isDuplicate ? undefined : transaction.id,
-        amount: String(transaction.amount),
-        wallet: transaction.wallet || defaultWalletId,
-        date: isDuplicate ? todayISO() : (transaction.date || todayISO()),
-      });
-    } else {
-      setForm({
-        type: 'expense',
-        amount: '',
-        category: 'food',
-        wallet: defaultWalletId,
-        date: todayISO(),
-        note: '',
-      });
-    }
-    setError('');
-  }, [transaction, isDuplicate, isOpen, defaultWalletId]);
-
-  const handleTypeChange = (type) => {
-    const defaultCat = type === 'income' ? 'salary' : 'food';
-    setForm((f) => ({ ...f, type, category: defaultCat }));
-  };
-
-  const handleAmountChange = (e) => {
-    const raw = e.target.value;
-    const sanitized = raw.replace(/[^0-9+\-*/xX÷\s]/g, '');
-    setForm((f) => ({ ...f, amount: sanitized }));
-    if (error) setError('');
-  };
-
-  const handleAddQuickAmount = (val) => {
-    const current = Number(form.amount || 0);
-    if (!isMathExpression(String(form.amount))) {
-      setForm((f) => ({ ...f, amount: String(current + val) }));
-    } else {
-      setForm((f) => ({ ...f, amount: `${form.amount} + ${val}` }));
-    }
-    if (error) setError('');
-  };
-
-  const handleAddOperator = (op) => {
-    const current = form.amount.trim();
-    if (!current) return;
-    if (/[+\-*xX/÷]$/.test(current)) {
-      setForm((f) => ({ ...f, amount: `${current.slice(0, -1)} ${op} ` }));
-    } else {
-      setForm((f) => ({ ...f, amount: `${current} ${op} ` }));
-    }
-  };
-
-  const handleCalculate = () => {
-    if (!isMathExpression(String(form.amount))) return;
-    const evaluated = evaluateMathExpression(form.amount);
-    if (evaluated !== null && evaluated > 0) {
-      setForm((f) => ({ ...f, amount: String(evaluated) }));
-      setError('');
-    } else {
-      setError('Format hitungan tidak valid');
-    }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    let finalAmount = form.amount;
-
-    if (isMathExpression(String(form.amount))) {
-      const calculated = evaluateMathExpression(form.amount);
-      if (calculated === null || calculated <= 0) {
-        setError('Hitungan tidak valid');
-        return;
-      }
-      finalAmount = calculated;
-    }
-
-    const numAmount = Number(finalAmount);
-    if (!numAmount || numAmount <= 0) {
-      setError('Masukkan jumlah yang valid');
-      return;
-    }
-
-    onSubmit({ ...form, amount: numAmount });
-    onClose();
-  };
-
-  const categories = CATEGORIES[form.type] || [];
-  const suggestions = NOTE_SUGGESTIONS[form.category] || [];
-  const todayStr = todayISO();
-  const yesterdayStr = getYesterdayISO();
-
-  const mathPreview = isMathExpression(String(form.amount))
-    ? evaluateMathExpression(form.amount)
-    : null;
-
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title={isEditing ? 'Edit Transaksi' : 'Tambah Transaksi'}>
-      <form onSubmit={handleSubmit} className="quick-form">
-        {/* Type Toggle */}
-        <div className="quick-type-toggle">
-          <button
-            type="button"
-            className={`quick-type-btn quick-type-btn--expense ${form.type === 'expense' ? 'active' : ''}`}
-            onClick={() => handleTypeChange('expense')}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>trending_down</span>
-            <span>Pengeluaran</span>
-          </button>
-          <button
-            type="button"
-            className={`quick-type-btn quick-type-btn--income ${form.type === 'income' ? 'active' : ''}`}
-            onClick={() => handleTypeChange('income')}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>trending_up</span>
-            <span>Pemasukan</span>
-          </button>
-        </div>
-
-        {/* Amount & Mini Calculator */}
-        <div className={`quick-amount-hero ${error ? 'has-error' : ''}`}>
-          <div className="quick-amount-top-row">
-            <div className="quick-amount-label">NOMINAL TRANSAKSI</div>
-            {mathPreview !== null && (
-              <button type="button" className="calc-preview-pill" onClick={handleCalculate}>
-                = Rp {mathPreview.toLocaleString('id-ID')} (Hitung)
-              </button>
-            )}
-          </div>
-
-          <div className="quick-amount-input-row">
-            <span className="quick-amount-currency">Rp</span>
-            <input
-              id="amount"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              className="quick-amount-input"
-              placeholder="0"
-              value={formatDisplayAmount(form.amount)}
-              onChange={handleAmountChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && isMathExpression(String(form.amount))) {
-                  e.preventDefault();
-                  handleCalculate();
-                }
-              }}
-              autoFocus
-            />
-            {form.amount && (
-              <button
-                type="button"
-                className="quick-amount-clear"
-                onClick={() => setForm((f) => ({ ...f, amount: '' }))}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>close</span>
-              </button>
-            )}
-          </div>
-
-          {/* Calculator operators */}
-          <div className="calc-ops-row">
-            {OPERATORS.map((op) => (
-              <button
-                key={op}
-                type="button"
-                className="calc-op-btn"
-                onClick={() => handleAddOperator(op === '×' ? '*' : op === '÷' ? '/' : op)}
-              >
-                {op}
-              </button>
-            ))}
-            {isMathExpression(String(form.amount)) && (
-              <button type="button" className="calc-op-btn calc-op-btn--equal" onClick={handleCalculate}>
-                = Hitung
-              </button>
-            )}
-          </div>
-
-          {/* Quick Amount Chips */}
-          <div className="quick-amount-chips">
-            {QUICK_AMOUNTS.map((val) => (
-              <button
-                key={val}
-                type="button"
-                className="amount-chip"
-                onClick={() => handleAddQuickAmount(val)}
-              >
-                +{val >= 1000 ? `${val / 1000}rb` : val}
-              </button>
-            ))}
-          </div>
-          {error && <p className="quick-error">{error}</p>}
-        </div>
-
-        {/* Wallet / Payment Method */}
-        <div className="quick-section">
-          <label className="quick-section-title">METODE PEMBAYARAN / DOMPET</label>
-          <div className="quick-wallet-grid">
-            {wallets.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className={`quick-wallet-btn ${form.wallet === w.id ? 'active' : ''}`}
-                onClick={() => setForm((f) => ({ ...f, wallet: w.id }))}
-              >
-                <span className="material-symbols-outlined quick-wallet-icon" style={{ color: w.color }}>
-                  {w.icon}
-                </span>
-                <span className="quick-wallet-name">{w.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Category */}
-        <div className="quick-section">
-          <label className="quick-section-title">KATEGORI</label>
-          <div className="quick-category-grid">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`quick-cat-btn ${form.category === cat.id ? 'active' : ''}`}
-                style={{ '--cat-color': cat.color }}
-                onClick={() => setForm((f) => ({ ...f, category: cat.id }))}
-              >
-                <span className="quick-cat-icon">{cat.icon}</span>
-                <span className="quick-cat-label">{cat.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Date */}
-        <div className="quick-section">
-          <label className="quick-section-title">TANGGAL</label>
-          <div className="quick-date-row">
-            <button
-              type="button"
-              className={`date-chip ${form.date === todayStr ? 'active' : ''}`}
-              onClick={() => setForm((f) => ({ ...f, date: todayStr }))}
-            >Hari Ini</button>
-            <button
-              type="button"
-              className={`date-chip ${form.date === yesterdayStr ? 'active' : ''}`}
-              onClick={() => setForm((f) => ({ ...f, date: yesterdayStr }))}
-            >Kemarin</button>
-            <input
-              type="date"
-              className="date-input-custom"
-              value={form.date}
-              max={todayStr}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-            />
-          </div>
-        </div>
-
-        {/* Note */}
-        <div className="quick-section">
-          <label className="quick-section-title">CATATAN (OPSIONAL)</label>
-          <input
-            type="text"
-            className="quick-note-input"
-            placeholder="Ketik catatan..."
-            value={form.note}
-            onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-            maxLength={100}
-          />
-          {suggestions.length > 0 && (
-            <div className="note-suggestions">
-              {suggestions.map((sug) => (
-                <button
-                  key={sug}
-                  type="button"
-                  className="note-chip"
-                  onClick={() => setForm((f) => ({ ...f, note: sug }))}
-                >
-                  {sug}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Submit */}
-        <div className="quick-form-footer">
-          <button
-            type="submit"
-            className={`quick-submit-btn ${form.type === 'income' ? 'quick-submit-btn--income' : 'quick-submit-btn--expense'}`}
-          >
-            <span>{isEditing ? 'Simpan Perubahan' : form.type === 'income' ? 'Simpan Pemasukan' : 'Simpan Pengeluaran'}</span>
-            {form.amount && !isMathExpression(String(form.amount)) && (
-              <span>• Rp {formatDisplayAmount(form.amount)}</span>
-            )}
-          </button>
-        </div>
-      </form>
+    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+      <TransactionForm {...formProps} isMobile={false} />
     </Modal>
   );
 };

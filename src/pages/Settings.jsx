@@ -3,15 +3,18 @@ import Header from '../components/layout/Header';
 import { useTransactions } from '../context/TransactionContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
-import Button from '../components/ui/Button';
 import WalletModal from '../components/wallets/WalletModal';
 import InstallGuideModal from '../components/pwa/InstallGuideModal';
+import AiSettings from '../components/ai/AiSettings';
 import { formatCurrency } from '../utils/formatCurrency';
 import { exportPDF } from '../utils/exportPDF';
+import { todayISO } from '../utils/formatDate';
+import { getFallbackWallet } from '../utils/wallets';
+import { normalizeTransactions, normalizeWallets, normalizeProfile } from '../utils/sanitize';
 import './Settings.css';
 
 const Settings = () => {
-  const { transactions, wallets, walletBalances, totalBalance, summary, profile, dispatch } = useTransactions();
+  const { transactions, wallets, walletBalances, totalBalance, profile, dispatch } = useTransactions();
   const { theme, setTheme } = useTheme();
   const toast = useToast();
 
@@ -23,6 +26,9 @@ const Settings = () => {
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [selectedWalletToEdit, setSelectedWalletToEdit] = useState(null);
   const [walletToDelete, setWalletToDelete] = useState(null);
+
+  // Data impor yang menunggu konfirmasi sebelum menimpa data saat ini
+  const [pendingImport, setPendingImport] = useState(null);
 
   // PWA Install Modal state
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -48,10 +54,13 @@ const Settings = () => {
     setWalletModalOpen(true);
   };
 
+  // Dompet tujuan untuk transaksi dari dompet yang akan dihapus
+  const deleteTarget = walletToDelete ? getFallbackWallet(wallets, walletToDelete.id) : null;
+
   const handleConfirmDeleteWallet = () => {
-    if (!walletToDelete) return;
+    if (!walletToDelete || !deleteTarget) return;
     dispatch({ type: 'DELETE_WALLET', payload: walletToDelete.id });
-    toast.info(`Dompet "${walletToDelete.label}" telah dihapus. Transaksi dialihkan ke dompet utama.`);
+    toast.info(`Dompet "${walletToDelete.label}" dihapus. Transaksinya dipindahkan ke ${deleteTarget.label}.`);
     setWalletToDelete(null);
   };
 
@@ -68,7 +77,7 @@ const Settings = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `tanciku_backup_${new Date().toISOString().split('T')[0]}.json`;
+    link.download = `tanciku_backup_${todayISO()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -79,7 +88,12 @@ const Settings = () => {
 
   const handleExportPDF = () => {
     try {
-      exportPDF(transactions, summary, 'Laporan Lengkap Seluruh Waktu', profile, wallets);
+      // Laporan seluruh waktu: total dihitung dari SEMUA transaksi (bukan filter aktif),
+      // baris diurutkan dari tanggal terbaru
+      const allSorted = [...transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      const income = transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      exportPDF(allSorted, { income, expense, balance: income - expense }, 'Laporan Lengkap Seluruh Waktu', profile, wallets);
       toast.success('Laporan PDF berhasil diunduh!');
     } catch {
       toast.error('Gagal membuat dokumen PDF!');
@@ -91,30 +105,59 @@ const Settings = () => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
+      let imported;
       try {
-        const imported = JSON.parse(event.target.result);
-        if (Array.isArray(imported)) {
-          dispatch({ type: 'SET_TRANSACTIONS', payload: imported });
-          toast.success('Data transaksi berhasil diimpor!');
-        } else if (imported && Array.isArray(imported.transactions)) {
-          dispatch({ type: 'SET_TRANSACTIONS', payload: imported.transactions });
-          if (imported.wallets && Array.isArray(imported.wallets)) {
-            dispatch({ type: 'SET_WALLETS', payload: imported.wallets });
-          }
-          if (imported.profile) {
-            dispatch({ type: 'SET_PROFILE', payload: imported.profile });
-            setUserName(imported.profile.name || '');
-          }
-          toast.success('Data transaksi, dompet, dan profil berhasil dipulihkan!');
-        } else {
-          toast.error('Format file JSON tidak valid!');
-        }
+        imported = JSON.parse(event.target.result);
       } catch {
-        toast.error('Gagal membaca file JSON!');
+        toast.error('File bukan JSON yang valid');
+        return;
       }
+
+      const isBackup = imported && !Array.isArray(imported) && Array.isArray(imported.transactions);
+      const rawTransactions = Array.isArray(imported) ? imported : isBackup ? imported.transactions : null;
+      if (!rawTransactions) {
+        toast.error('Format file tidak dikenali');
+        return;
+      }
+
+      const { items, skipped } = normalizeTransactions(rawTransactions);
+      if (items.length === 0 && rawTransactions.length > 0) {
+        toast.error('Tidak ada transaksi valid di file ini');
+        return;
+      }
+
+      // Tampilkan konfirmasi dulu — impor akan mengganti data saat ini
+      setPendingImport({
+        transactions: items,
+        skipped,
+        wallets: isBackup && Array.isArray(imported.wallets) ? normalizeWallets(imported.wallets) : null,
+        profile: isBackup && imported.profile ? normalizeProfile(imported.profile) : null,
+      });
     };
+    reader.onerror = () => toast.error('Gagal membaca file');
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleConfirmImport = () => {
+    if (!pendingImport) return;
+    const { transactions: items, wallets: importedWallets, profile: importedProfile, skipped } = pendingImport;
+
+    // Transaksi dulu, baru dompet: dompet yang dipakai transaksi tapi tidak ada di file
+    // dibuat otomatis, dan tidak ada dompet sisa dari data lama yang ikut tercipta
+    dispatch({ type: 'SET_TRANSACTIONS', payload: items });
+    if (importedWallets) dispatch({ type: 'SET_WALLETS', payload: importedWallets });
+    if (importedProfile && importedProfile.name) {
+      dispatch({ type: 'SET_PROFILE', payload: importedProfile });
+      setUserName(importedProfile.name);
+    }
+
+    setPendingImport(null);
+    toast.success(
+      skipped > 0
+        ? `${items.length} transaksi dipulihkan · ${skipped} data tidak dikenali dilewati`
+        : `${items.length} transaksi dipulihkan`
+    );
   };
 
   const handleResetData = () => {
@@ -135,400 +178,314 @@ const Settings = () => {
 
   return (
     <>
-      <Header title="Pengaturan" subtitle="Kelola preferensi akun, dompet, tampilan, dan cadangan data" />
+      <Header title="Pengaturan" />
 
-      <div className="settings-container">
-        {/* Top Grid: Profile & Preferences */}
-        <div className="settings-grid-two">
-          {/* Profile Card */}
-          <div className="settings-panel">
-            <div className="settings-panel__header">
-              <div className="settings-panel__title-group">
-                <div className="settings-panel__icon">
-                  <span className="material-symbols-outlined">person</span>
+      <div className="settings">
+        {/* ===== Profil ===== */}
+        <section className="settings-section">
+          <h2 className="settings-section__title">Profil</h2>
+          <div className="ui-card settings-card">
+            {!isEditingName ? (
+              <div className="settings-row">
+                <div className="settings-avatar" aria-hidden="true">{userInitial}</div>
+                <div className="settings-row__text">
+                  <span className="settings-row__label settings-row__label--lg">{userName}</span>
+                  <span className="settings-row__hint">Rupiah Indonesia (IDR)</span>
                 </div>
-                <div>
-                  <h3 className="settings-panel__title">Profil Pengguna</h3>
-                  <p className="settings-panel__subtitle">Nama panggilan & identitas akun</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-panel__body">
-              <div className="profile-hero-card">
-                <div className="profile-hero-avatar">{userInitial}</div>
-                <div className="profile-hero-details">
-                  {!isEditingName ? (
-                    <div className="profile-name-display">
-                      <div className="profile-name-row">
-                        <span className="profile-name-text">{userName}</span>
-                        <button
-                          type="button"
-                          className="profile-edit-btn"
-                          onClick={() => setIsEditingName(true)}
-                          title="Ubah Nama"
-                        >
-                          <span className="material-symbols-outlined">edit</span>
-                        </button>
-                      </div>
-                      <span className="profile-currency-badge">
-                        <span className="material-symbols-outlined">payments</span>
-                        Rupiah Indonesia (IDR - Rp)
-                      </span>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleSaveProfile} className="profile-name-form">
-                      <input
-                        type="text"
-                        className="profile-name-input"
-                        value={userName}
-                        onChange={(e) => setUserName(e.target.value)}
-                        placeholder="Nama Anda"
-                        maxLength={30}
-                        autoFocus
-                      />
-                      <div className="profile-form-actions">
-                        <button
-                          type="button"
-                          className="profile-btn-cancel"
-                          onClick={() => {
-                            setUserName(profile?.name || '');
-                            setIsEditingName(false);
-                          }}
-                        >
-                          Batal
-                        </button>
-                        <button type="submit" className="profile-btn-save">
-                          Simpan
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Theme & Appearance Card */}
-          <div className="settings-panel">
-            <div className="settings-panel__header">
-              <div className="settings-panel__title-group">
-                <div className="settings-panel__icon">
-                  <span className="material-symbols-outlined">palette</span>
-                </div>
-                <div>
-                  <h3 className="settings-panel__title">Tema Tampilan</h3>
-                  <p className="settings-panel__subtitle">Pilih mode warna visual aplikasi</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-panel__body">
-              <div className="theme-switcher-grid">
                 <button
                   type="button"
-                  className={`theme-card-btn ${theme === 'light' ? 'theme-card-btn--active' : ''}`}
-                  onClick={() => setTheme('light')}
+                  className="ui-btn ui-btn--ghost ui-btn--sm"
+                  onClick={() => setIsEditingName(true)}
                 >
-                  <div className="theme-card-preview theme-preview--light">
-                    <div className="theme-preview-dot" />
-                    <div className="theme-preview-line" />
-                  </div>
-                  <div className="theme-card-label">
-                    <span className="material-symbols-outlined">light_mode</span>
-                    <span>Mode Terang</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className={`theme-card-btn ${theme === 'dark' ? 'theme-card-btn--active' : ''}`}
-                  onClick={() => setTheme('dark')}
-                >
-                  <div className="theme-card-preview theme-preview--dark">
-                    <div className="theme-preview-dot" />
-                    <div className="theme-preview-line" />
-                  </div>
-                  <div className="theme-card-label">
-                    <span className="material-symbols-outlined">dark_mode</span>
-                    <span>Mode Gelap</span>
-                  </div>
+                  <span className="material-symbols-outlined">edit</span>
+                  <span>Ubah</span>
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-
-        {/* PWA Mobile App Card */}
-        <div className="settings-panel pwa-hero-panel">
-          <div className="pwa-hero-content">
-            <img src="/apple-touch-icon.png" alt="Tanciku Logo" className="pwa-hero-logo" />
-            <div className="pwa-hero-text">
-              <div className="pwa-badge">
-                <span className="material-symbols-outlined">install_mobile</span>
-                <span>Web App Layar Utama</span>
-              </div>
-              <h3 className="pwa-hero-title">Pasang Tanciku di Layar Utama HP</h3>
-              <p className="pwa-hero-desc">
-                Buka instan tanpa address bar, offline-ready, dan hemat memori di Android & iPhone.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="pwa-hero-action-btn"
-              onClick={() => setInstallModalOpen(true)}
-            >
-              <span className="material-symbols-outlined">add_to_home_screen</span>
-              <span>Panduan Pasang</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Full-Width Wallets Hub */}
-        <div className="settings-panel">
-          <div className="settings-panel__header settings-panel__header--spread">
-            <div className="settings-panel__title-group">
-              <div className="settings-panel__icon">
-                <span className="material-symbols-outlined">account_balance_wallet</span>
-              </div>
-              <div>
-                <h3 className="settings-panel__title">Kelola Dompet & Rekening</h3>
-                <p className="settings-panel__subtitle">Daftar akun, saldo awal, dan saldo berjalan</p>
-              </div>
-            </div>
-
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenAddWallet}
-              className="wallet-add-header-btn"
-            >
-              <span className="material-symbols-outlined text-sm">add</span>
-              <span>Tambah Dompet</span>
-            </Button>
-          </div>
-
-          <div className="settings-panel__body">
-            {/* Total Balance Combined Banner */}
-            <div className="wallets-total-banner">
-              <div className="wallets-total-banner__details">
-                <span className="wallets-total-banner__caption">Total Saldo Gabungan (Semua Dompet)</span>
-                <span className="wallets-total-banner__amount">{formatCurrency(totalBalance)}</span>
-              </div>
-              <div className="wallets-total-banner__pill">
-                <span className="material-symbols-outlined">wallet</span>
-                <span>{wallets.length} Dompet Aktif</span>
-              </div>
-            </div>
-
-            {/* Wallets List */}
-            <div className="wallets-stack">
-              {wallets.map((w) => {
-                const bal = w.balance ?? walletBalances?.[w.id] ?? 0;
-                const isInitialSet = Number(w.initialBalance || 0) > 0;
-
-                return (
-                  <div key={w.id} className="wallet-row-item">
-                    <div className="wallet-row-item__main">
-                      <div
-                        className="wallet-row-item__icon-wrapper"
-                        style={{ backgroundColor: `${w.color}18`, color: w.color }}
-                      >
-                        <span className="material-symbols-outlined">{w.icon}</span>
-                      </div>
-
-                      <div className="wallet-row-item__meta">
-                        <div className="wallet-row-item__title-line">
-                          <span className="wallet-row-item__name">{w.label}</span>
-                          {w.isDefault && <span className="wallet-chip-default">Utama</span>}
-                        </div>
-                        <span className="wallet-row-item__subtext">
-                          {isInitialSet ? `Saldo Awal: ${formatCurrency(w.initialBalance)}` : 'Saldo Awal: Rp 0'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="wallet-row-item__side">
-                      <div className="wallet-row-item__balance-group">
-                        <span className="wallet-balance-sublabel">Saldo Saat Ini</span>
-                        <span className={`wallet-balance-value ${bal < 0 ? 'text-expense' : ''}`}>
-                          {formatCurrency(bal)}
-                        </span>
-                      </div>
-
-                      <div className="wallet-row-item__actions">
-                        <button
-                          type="button"
-                          className="wallet-action-icon-btn"
-                          onClick={() => handleOpenEditWallet(w)}
-                          title={`Edit dompet ${w.label}`}
-                          aria-label="Edit Dompet"
-                        >
-                          <span className="material-symbols-outlined">edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="wallet-action-icon-btn wallet-action-icon-btn--delete"
-                          onClick={() => setWalletToDelete(w)}
-                          title={`Hapus dompet ${w.label}`}
-                          aria-label="Hapus Dompet"
-                          disabled={wallets.length <= 1}
-                        >
-                          <span className="material-symbols-outlined">delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Grid: Data Management & App Info */}
-        <div className="settings-grid-two">
-          {/* Data Management Card */}
-          <div className="settings-panel">
-            <div className="settings-panel__header">
-              <div className="settings-panel__title-group">
-                <div className="settings-panel__icon">
-                  <span className="material-symbols-outlined">database</span>
-                </div>
-                <div>
-                  <h3 className="settings-panel__title">Manajemen & Cadangan Data</h3>
-                  <p className="settings-panel__subtitle">Ekspor, impor, atau pulihkan data JSON</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-panel__body">
-              <div className="data-actions-grid">
-                <div className="data-action-card">
-                  <div className="data-action-card__icon-box">
-                    <span className="material-symbols-outlined">download</span>
-                  </div>
-                  <div className="data-action-card__info">
-                    <h4>Ekspor Cadangan</h4>
-                    <p>Unduh seluruh data transaksi & dompet ke file JSON.</p>
-                  </div>
-                  <Button variant="secondary" size="sm" onClick={handleExportJSON} className="data-action-card__btn">
-                    Ekspor JSON
-                  </Button>
-                </div>
-
-                <div className="data-action-card">
-                  <div className="data-action-card__icon-box">
-                    <span className="material-symbols-outlined">upload</span>
-                  </div>
-                  <div className="data-action-card__info">
-                    <h4>Impor Cadangan</h4>
-                    <p>Pulihkan data dari file backup JSON sebelumnya.</p>
-                  </div>
-                  <label className="data-action-card__upload-btn">
-                    <span>Pilih File</span>
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={handleImportJSON}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                </div>
-
-                <div className="data-action-card">
-                  <div className="data-action-card__icon-box" style={{ color: 'var(--color-expense)' }}>
-                    <span className="material-symbols-outlined">picture_as_pdf</span>
-                  </div>
-                  <div className="data-action-card__info">
-                    <h4>Laporan PDF</h4>
-                    <p>Cetak laporan keuangan resmi & siap cetak.</p>
-                  </div>
-                  <Button variant="secondary" size="sm" onClick={handleExportPDF} className="data-action-card__btn">
-                    Cetak PDF
-                  </Button>
-                </div>
-              </div>
-
-              <div className="danger-zone-divider" />
-
-              <div className="danger-zone-wrapper">
-                {!showResetConfirm ? (
+            ) : (
+              <form onSubmit={handleSaveProfile} className="settings-row settings-profile-form">
+                <div className="settings-avatar" aria-hidden="true">{userInitial}</div>
+                <input
+                  type="text"
+                  className="ui-input settings-profile-form__input"
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder="Nama panggilan"
+                  aria-label="Nama panggilan"
+                  maxLength={30}
+                  autoFocus
+                />
+                <div className="settings-profile-form__actions">
                   <button
                     type="button"
-                    className="danger-reset-trigger-btn"
-                    onClick={() => setShowResetConfirm(true)}
+                    className="ui-btn ui-btn--ghost ui-btn--sm"
+                    onClick={() => {
+                      setUserName(profile?.name || '');
+                      setIsEditingName(false);
+                    }}
                   >
-                    <span className="material-symbols-outlined">restart_alt</span>
-                    <span>Reset ke Data Sampel Awal</span>
+                    Batal
                   </button>
-                ) : (
-                  <div className="danger-confirm-card animate-fade-in">
-                    <div className="danger-confirm-card__text">
-                      <span className="material-symbols-outlined text-expense">warning</span>
-                      <span>Kembalikan seluruh data transaksi ke sampel awal?</span>
-                    </div>
-                    <div className="danger-confirm-card__btns">
-                      <button
-                        type="button"
-                        className="danger-btn-cancel"
-                        onClick={() => setShowResetConfirm(false)}
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="button"
-                        className="danger-btn-proceed"
-                        onClick={handleResetData}
-                      >
-                        Ya, Reset
-                      </button>
-                    </div>
-                  </div>
-                )}
+                  <button type="submit" className="ui-btn ui-btn--primary ui-btn--sm">
+                    Simpan
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+
+        {/* ===== Tampilan ===== */}
+        <section className="settings-section">
+          <h2 className="settings-section__title">Tampilan</h2>
+          <div className="ui-card settings-card">
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">contrast</span>
+              </div>
+              <div className="settings-row__text">
+                <span className="settings-row__label">Tema</span>
+              </div>
+              <div className="ui-segmented settings-theme" role="radiogroup" aria-label="Tema">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === 'light'}
+                  className={`ui-segmented__item ${theme === 'light' ? 'ui-segmented__item--active' : ''}`}
+                  onClick={() => setTheme('light')}
+                >
+                  <span className="material-symbols-outlined">light_mode</span>
+                  <span>Terang</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === 'dark'}
+                  className={`ui-segmented__item ${theme === 'dark' ? 'ui-segmented__item--active' : ''}`}
+                  onClick={() => setTheme('dark')}
+                >
+                  <span className="material-symbols-outlined">dark_mode</span>
+                  <span>Gelap</span>
+                </button>
               </div>
             </div>
           </div>
+        </section>
 
-          {/* App Info Card */}
-          <div className="settings-panel">
-            <div className="settings-panel__header">
-              <div className="settings-panel__title-group">
-                <div className="settings-panel__icon">
-                  <span className="material-symbols-outlined">info</span>
-                </div>
-                <div>
-                  <h3 className="settings-panel__title">Tentang Tanciku</h3>
-                  <p className="settings-panel__subtitle">Informasi sistem dan penyimpanan</p>
-                </div>
-              </div>
+        {/* ===== Asisten AI ===== */}
+        <AiSettings />
+
+        {/* ===== Dompet ===== */}
+        <section className="settings-section">
+          <div className="settings-section__head">
+            <h2 className="settings-section__title">Dompet</h2>
+            <button
+              type="button"
+              className="ui-btn ui-btn--tonal ui-btn--sm"
+              onClick={handleOpenAddWallet}
+            >
+              <span className="material-symbols-outlined">add</span>
+              <span>Tambah Dompet</span>
+            </button>
+          </div>
+
+          <div className="ui-card settings-card">
+            <div className="wallets-total">
+              <span className="wallets-total__label">Total saldo</span>
+              <span className="wallets-total__amount ui-amount">{formatCurrency(totalBalance)}</span>
+              <span className="wallets-total__count">{wallets.length} dompet</span>
             </div>
 
-            <div className="settings-panel__body">
-              <div className="app-info-list">
-                <div className="app-info-item">
-                  <span className="app-info-item__label">Versi Aplikasi</span>
-                  <span className="app-info-item__value font-bold">v1.3.0 (PWA Mobile)</span>
-                </div>
-                <div className="app-info-item">
-                  <span className="app-info-item__label">Tipe Aplikasi</span>
-                  <span className="app-info-item__value">Progressive Web App (PWA)</span>
-                </div>
-                <div className="app-info-item">
-                  <span className="app-info-item__label">Total Dompet</span>
-                  <span className="app-info-item__value">{wallets.length} Dompet Aktif</span>
-                </div>
-                <div className="app-info-item">
-                  <span className="app-info-item__label">Total Catatan</span>
-                  <span className="app-info-item__value">{transactions.length} Transaksi</span>
-                </div>
-                <div className="app-info-item">
-                  <span className="app-info-item__label">Penyimpanan</span>
-                  <span className="app-info-item__value">Lokal Browser (100% Offline)</span>
-                </div>
+            <ul className="wallet-list">
+              {wallets.map((w) => {
+                const bal = w.balance ?? walletBalances?.[w.id] ?? 0;
+
+                return (
+                  <li key={w.id} className="wallet-row" style={{ '--w-color': w.color }}>
+                    <div className="ui-icon-tile wallet-row__icon">
+                      <span className="material-symbols-outlined">{w.icon}</span>
+                    </div>
+
+                    <div className="wallet-row__name">
+                      <span className="wallet-row__label">{w.label}</span>
+                      {/* Lencana "Utama" tidak perlu bila namanya sudah "Utama" */}
+                      {w.isDefault && w.label.trim().toLowerCase() !== 'utama' && (
+                        <span className="ui-badge ui-badge--primary">Utama</span>
+                      )}
+                    </div>
+
+                    <span className="wallet-row__sub ui-amount">
+                      Saldo awal {formatCurrency(w.initialBalance || 0)}
+                    </span>
+
+                    <span className={`wallet-row__balance ui-amount ${bal < 0 ? 'text-expense' : ''}`}>
+                      {formatCurrency(bal)}
+                    </span>
+
+                    <div className="wallet-row__actions">
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm"
+                        onClick={() => handleOpenEditWallet(w)}
+                        title={`Edit dompet ${w.label}`}
+                        aria-label={`Edit dompet ${w.label}`}
+                      >
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ui-icon-btn--danger"
+                        onClick={() => setWalletToDelete(w)}
+                        title={w.isDefault ? 'Dompet utama tidak bisa dihapus' : `Hapus dompet ${w.label}`}
+                        aria-label={`Hapus dompet ${w.label}`}
+                        disabled={wallets.length <= 1 || w.isDefault}
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+
+        {/* ===== Data ===== */}
+        <section className="settings-section">
+          <h2 className="settings-section__title">Data</h2>
+          <div className="ui-card settings-card settings-card--list">
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">download</span>
               </div>
+              <div className="settings-row__text">
+                <span className="settings-row__label">Ekspor cadangan</span>
+                <span className="settings-row__hint">Semua data ke file JSON</span>
+              </div>
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleExportJSON}>
+                Ekspor
+              </button>
+            </div>
+
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">upload</span>
+              </div>
+              <div className="settings-row__text">
+                <span className="settings-row__label">Impor cadangan</span>
+                <span className="settings-row__hint">Pulihkan dari file JSON</span>
+              </div>
+              <label className="ui-btn ui-btn--secondary ui-btn--sm settings-file-btn">
+                <span>Pilih File</span>
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={handleImportJSON}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">picture_as_pdf</span>
+              </div>
+              <div className="settings-row__text">
+                <span className="settings-row__label">Laporan PDF</span>
+                <span className="settings-row__hint">Semua transaksi, siap cetak</span>
+              </div>
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleExportPDF}>
+                Unduh
+              </button>
             </div>
           </div>
-        </div>
+
+          {/* Zona berbahaya */}
+          <div className="ui-card settings-card settings-danger">
+            {!showResetConfirm ? (
+              <div className="settings-row">
+                <div className="ui-icon-tile settings-row__icon settings-danger__icon">
+                  <span className="material-symbols-outlined">delete_forever</span>
+                </div>
+                <div className="settings-row__text">
+                  <span className="settings-row__label">Hapus semua data</span>
+                  <span className="settings-row__hint">Transaksi, dompet, dan profil di perangkat ini</span>
+                </div>
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--danger-ghost ui-btn--sm"
+                  onClick={() => setShowResetConfirm(true)}
+                >
+                  Hapus
+                </button>
+              </div>
+            ) : (
+              <div className="settings-danger__confirm animate-fade-in" role="alert">
+                <div className="settings-danger__confirm-text">
+                  <span className="material-symbols-outlined">warning</span>
+                  <span>Hapus semua data? Tindakan ini tidak bisa dibatalkan.</span>
+                </div>
+                <div className="settings-danger__confirm-actions">
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--secondary ui-btn--sm"
+                    onClick={() => setShowResetConfirm(false)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--danger ui-btn--sm"
+                    onClick={handleResetData}
+                  >
+                    Ya, Hapus
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ===== Aplikasi ===== */}
+        <section className="settings-section">
+          <h2 className="settings-section__title">Aplikasi</h2>
+          <div className="ui-card settings-card settings-card--list">
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">install_mobile</span>
+              </div>
+              <div className="settings-row__text">
+                <span className="settings-row__label">Pasang di layar utama</span>
+                <span className="settings-row__hint">Buka seperti aplikasi, bisa offline</span>
+              </div>
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary ui-btn--sm"
+                onClick={() => setInstallModalOpen(true)}
+              >
+                Panduan
+              </button>
+            </div>
+
+            <dl className="settings-info">
+              <div className="settings-info__item">
+                <dt>Versi</dt>
+                <dd>v1.3.0 · PWA</dd>
+              </div>
+              <div className="settings-info__item">
+                <dt>Penyimpanan</dt>
+                <dd>Lokal di perangkat (offline)</dd>
+              </div>
+              <div className="settings-info__item">
+                <dt>Dompet</dt>
+                <dd className="ui-amount">{wallets.length}</dd>
+              </div>
+              <div className="settings-info__item">
+                <dt>Transaksi</dt>
+                <dd className="ui-amount">{transactions.length}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
       </div>
 
       {/* Wallet Modal */}
@@ -546,29 +503,75 @@ const Settings = () => {
 
       {/* Delete Wallet Confirmation Dialog */}
       {walletToDelete && (
-        <div className="modal-overlay modal-overlay--center animate-fade-in">
-          <div className="delete-wallet-dialog animate-scale-in">
-            <div className="delete-wallet-dialog__icon">
-              <span className="material-symbols-outlined">warning</span>
+        <div
+          className="modal-overlay modal-overlay--center"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-wallet-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWalletToDelete(null);
+          }}
+        >
+          <div className="confirm-dialog">
+            <div className="confirm-dialog__icon">
+              <span className="material-symbols-outlined">delete</span>
             </div>
-            <h3 className="delete-wallet-dialog__title">Hapus Dompet "{walletToDelete.label}"?</h3>
-            <p className="delete-wallet-dialog__desc">
-              Dompet ini akan dihapus. Semua transaksi yang menggunakan dompet ini akan dialihkan secara otomatis ke dompet utama agar riwayat keuangan Anda tetap utuh.
+            <h3 id="delete-wallet-title" className="confirm-dialog__title">
+              Hapus dompet "{walletToDelete.label}"?
+            </h3>
+            <p className="confirm-dialog__desc">
+              Transaksinya akan dipindahkan ke {deleteTarget?.label || 'dompet lain'}.
+              {walletToDelete.initialBalance > 0 &&
+                ` Saldo awal ${formatCurrency(walletToDelete.initialBalance)} ikut terhapus.`}
             </p>
-            <div className="delete-wallet-dialog__actions">
+            <div className="confirm-dialog__actions">
               <button
                 type="button"
-                className="delete-dialog-btn delete-dialog-btn--cancel"
+                className="ui-btn ui-btn--secondary"
                 onClick={() => setWalletToDelete(null)}
               >
                 Batal
               </button>
               <button
                 type="button"
-                className="delete-dialog-btn delete-dialog-btn--danger"
+                className="ui-btn ui-btn--danger"
                 onClick={handleConfirmDeleteWallet}
               >
-                Ya, Hapus Dompet
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Confirmation Dialog */}
+      {pendingImport && (
+        <div
+          className="modal-overlay modal-overlay--center"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="import-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingImport(null);
+          }}
+        >
+          <div className="confirm-dialog">
+            <div className="confirm-dialog__icon confirm-dialog__icon--neutral">
+              <span className="material-symbols-outlined">upload</span>
+            </div>
+            <h3 id="import-title" className="confirm-dialog__title">Pulihkan cadangan?</h3>
+            <p className="confirm-dialog__desc">
+              {transactions.length} transaksi saat ini akan diganti dengan{' '}
+              {pendingImport.transactions.length} transaksi dari file
+              {pendingImport.wallets ? ', termasuk daftar dompet' : ''}.
+              {pendingImport.skipped > 0 && ` ${pendingImport.skipped} data tidak dikenali akan dilewati.`}
+            </p>
+            <div className="confirm-dialog__actions">
+              <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setPendingImport(null)}>
+                Batal
+              </button>
+              <button type="button" className="ui-btn ui-btn--primary" onClick={handleConfirmImport}>
+                Pulihkan
               </button>
             </div>
           </div>

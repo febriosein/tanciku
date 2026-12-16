@@ -74,36 +74,49 @@ const WalletModal = ({ isOpen, onClose, wallet = null }) => {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? 'Edit Dompet / Rekening' : 'Tambah Dompet Baru'}
+      title={isEditing ? 'Edit Dompet' : 'Tambah Dompet'}
     >
-      <form onSubmit={handleSubmit} className="wallet-form">
-        {/* Wallet Name */}
+      <form onSubmit={handleSubmit} className="wallet-form" noValidate>
+        {/* Pratinjau */}
+        <div className="wallet-preview" style={{ '--w-color': form.color }} aria-hidden="true">
+          <div className="ui-icon-tile wallet-preview__icon">
+            <span className="material-symbols-outlined">{form.icon}</span>
+          </div>
+          <div className="wallet-preview__text">
+            <span className="wallet-preview__name">{form.label || 'Nama dompet'}</span>
+            <span className="wallet-preview__balance ui-amount">
+              Rp {formatDisplayAmount(form.initialBalance) || '0'}
+            </span>
+          </div>
+        </div>
+
+        {/* Nama */}
         <div className="wallet-form__field">
-          <label htmlFor="wallet-name" className="wallet-form__label">
-            Nama Dompet / Rekening
-          </label>
+          <label htmlFor="wallet-name" className="ui-label">Nama</label>
           <input
             id="wallet-name"
             type="text"
-            className="wallet-form__input"
-            placeholder="Contoh: Bank Jago, Seabank, Bibit"
+            className={`ui-input ${error ? 'wallet-form__input--error' : ''}`}
+            placeholder="Contoh: Bank Jago"
             value={form.label}
             onChange={(e) => {
               setForm((f) => ({ ...f, label: e.target.value }));
               if (error) setError('');
             }}
             maxLength={30}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'wallet-name-error' : undefined}
             autoFocus
           />
-          {error && <p className="wallet-form__error">{error}</p>}
+          {error && <p id="wallet-name-error" className="wallet-form__error">{error}</p>}
         </div>
 
-        {/* Initial Balance */}
+        {/* Saldo awal */}
         <div className="wallet-form__field">
-          <label htmlFor="wallet-balance" className="wallet-form__label">
-            Saldo Awal <span className="wallet-form__sublabel">(Opsional)</span>
+          <label htmlFor="wallet-balance" className="ui-label">
+            Saldo awal <span className="wallet-form__optional">(opsional)</span>
           </label>
-          <div className="wallet-form__amount-wrapper">
+          <div className="wallet-form__amount">
             <span className="wallet-form__currency">Rp</span>
             <input
               id="wallet-balance"
@@ -113,86 +126,63 @@ const WalletModal = ({ isOpen, onClose, wallet = null }) => {
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
-              className="wallet-form__input wallet-form__amount-input"
+              className="ui-input ui-amount wallet-form__amount-input"
               placeholder="0"
               value={formatDisplayAmount(form.initialBalance)}
               onChange={handleAmountChange}
             />
           </div>
-          <p className="wallet-form__hint">
-            Saldo awal akan dihitung otomatis sebagai saldo dasar akun Anda.
-          </p>
         </div>
 
-        {/* Icon Picker */}
-        <div className="wallet-form__field">
-          <label className="wallet-form__label">Pilih Ikon</label>
-          <div className="wallet-form__icons-grid">
+        {/* Ikon */}
+        <fieldset className="wallet-form__field">
+          <legend className="ui-label">Ikon</legend>
+          <div className="wallet-form__icons">
             {WALLET_ICONS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                className={`wallet-icon-btn ${form.icon === item.id ? 'wallet-icon-btn--active' : ''}`}
+                className={`wallet-icon-option ${form.icon === item.id ? 'wallet-icon-option--active' : ''}`}
                 onClick={() => setForm((f) => ({ ...f, icon: item.id }))}
                 title={item.label}
+                aria-label={item.label}
+                aria-pressed={form.icon === item.id}
               >
                 <span className="material-symbols-outlined">{item.id}</span>
-                <span className="wallet-icon-btn__label">{item.label}</span>
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
 
-        {/* Color Picker */}
-        <div className="wallet-form__field">
-          <label className="wallet-form__label">Pilih Warna Identitas</label>
-          <div className="wallet-form__colors-grid">
+        {/* Warna */}
+        <fieldset className="wallet-form__field">
+          <legend className="ui-label">Warna</legend>
+          <div className="wallet-form__colors">
             {WALLET_COLORS.map((color) => (
               <button
                 key={color}
                 type="button"
-                className={`wallet-color-btn ${form.color === color ? 'wallet-color-btn--active' : ''}`}
-                style={{ backgroundColor: color }}
+                className={`wallet-color-option ${form.color === color ? 'wallet-color-option--active' : ''}`}
+                style={{ '--swatch': color }}
                 onClick={() => setForm((f) => ({ ...f, color }))}
                 aria-label={`Pilih warna ${color}`}
+                aria-pressed={form.color === color}
               >
                 {form.color === color && (
-                  <span className="material-symbols-outlined check-icon">check</span>
+                  <span className="material-symbols-outlined">check</span>
                 )}
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
 
-        {/* Preview Card */}
-        <div className="wallet-form__preview-box">
-          <span className="wallet-form__preview-title">Preview Tampilan:</span>
-          <div className="wallet-mini-card" style={{ maxWidth: '240px' }}>
-            <div className="wallet-mini-card__top">
-              <div
-                className="wallet-mini-card__icon"
-                style={{ backgroundColor: `${form.color}18`, color: form.color }}
-              >
-                <span className="material-symbols-outlined">{form.icon}</span>
-              </div>
-              <span className="wallet-mini-card__name">{form.label || 'Nama Dompet'}</span>
-            </div>
-            <div className="wallet-mini-card__balance">
-              Rp {formatDisplayAmount(form.initialBalance) || '0'}
-            </div>
-          </div>
-        </div>
-
-        {/* Submit button */}
+        {/* Aksi */}
         <div className="wallet-form__footer">
-          <button type="button" className="wallet-btn-secondary" onClick={onClose}>
+          <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose}>
             Batal
           </button>
-          <button type="submit" className="wallet-btn-primary">
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              {isEditing ? 'save' : 'add'}
-            </span>
-            <span>{isEditing ? 'Simpan Perubahan' : 'Tambah Dompet'}</span>
+          <button type="submit" className="ui-btn ui-btn--primary">
+            {isEditing ? 'Simpan' : 'Tambah Dompet'}
           </button>
         </div>
       </form>

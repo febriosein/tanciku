@@ -1,260 +1,203 @@
 .transaction-item {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  border-bottom: 1px solid var(--color-surface-container-high);
-  transition: all var(--transition-fast);
-  position: relative;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
+  min-height: 60px;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-}
-
-.transaction-item:last-child {
-  border-bottom: none;
+  outline: none;
+  transition: background-color var(--transition-fast);
 }
 
 .transaction-item:hover {
   background: var(--color-surface-container-low);
-  transform: translateX(2px);
 }
 
-.transaction-item--selectable {
-  cursor: pointer;
+.transaction-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 
-.transaction-item--selected {
-  background: rgba(99, 102, 241, 0.08) !important;
-  border-color: rgba(99, 102, 241, 0.3) !important;
+.transaction-item--selected,
+.transaction-item--selected:hover {
+  background: var(--color-primary-subtle);
 }
 
-/* Checkbox */
-.transaction-item__checkbox-wrapper {
+/* --- Checkbox (mode pilih) --- */
+.transaction-item__checkbox {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  padding-right: 2px;
 }
 
 .transaction-checkbox {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+  border: 1.5px solid var(--color-outline);
+  border-radius: 6px;
+  background: var(--color-surface);
   cursor: pointer;
-  accent-color: var(--color-primary);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
-/* Category Icon */
-.transaction-item__icon-box {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
+.transaction-checkbox:checked {
+  border-color: var(--color-primary-solid);
+  background-color: var(--color-primary-solid);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  background-size: 14px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+[data-theme='dark'] .transaction-checkbox:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23022c22' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+.transaction-checkbox:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* --- Ikon kategori --- */
+.transaction-item__icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cat-color, var(--color-outline)) 14%, transparent);
+  font-size: 19px;
+  line-height: 1;
 }
 
-/* Center Info */
+/* --- Info --- */
 .transaction-item__info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .transaction-item__title {
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--font-size-base);
+  font-weight: 600;
   color: var(--color-on-surface);
-  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.transaction-item__subrow {
+.transaction-item__meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
 }
 
-.transaction-item__wallet-badge {
+.transaction-item__wallet {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-container);
-  color: var(--color-on-surface-variant);
-  border: 1px solid var(--color-surface-container-high);
+  gap: 4px;
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-.transaction-item__wallet-badge .material-symbols-outlined {
-  font-size: 12px;
-  color: var(--w-color, inherit);
+.transaction-item__wallet .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.transaction-item__sep {
+  color: var(--color-on-surface-muted);
 }
 
 .transaction-item__note {
-  font-size: 11px;
-  color: var(--color-on-surface-variant);
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 140px;
 }
 
-/* Right Side: Stacked Amount & Actions */
-.transaction-item__right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
+/* --- Nominal --- */
 .transaction-item__amount {
-  font-size: 14px;
-  font-weight: 800;
+  flex-shrink: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
   white-space: nowrap;
-  letter-spacing: -0.3px;
-  text-align: right;
 }
 
-.transaction-item__amount.income  { color: #10b981; }
-.transaction-item__amount.expense { color: var(--color-expense); }
+.transaction-item__amount--income { color: var(--color-income); }
+.transaction-item__amount--expense { color: var(--color-expense); }
 
-/* Action buttons */
+/* --- Aksi baris --- */
 .transaction-item__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  opacity: 0.85;
-  transition: opacity var(--transition-fast);
+  gap: 2px;
+  flex-shrink: 0;
 }
 
-.transaction-item:hover .transaction-item__actions {
-  opacity: 1;
+/* Desktop dengan mouse: aksi muncul saat baris di-hover/fokus */
+@media (hover: hover) and (min-width: 769px) {
+  .transaction-item__actions {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+
+  .transaction-item:hover .transaction-item__actions,
+  .transaction-item:focus-within .transaction-item__actions {
+    opacity: 1;
+  }
 }
 
-.action-btn {
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  color: var(--color-on-surface-variant);
-  cursor: pointer;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all var(--transition-fast);
-}
-
-.action-btn .material-symbols-outlined {
-  font-size: 14px;
-}
-
-.action-btn:hover {
-  background: var(--color-surface-container-high);
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.action-btn--danger:hover {
-  background: var(--color-expense-bg);
-  color: var(--color-expense);
-  border-color: var(--color-expense);
-}
-
-/* Inline delete confirm */
-.delete-confirm {
+/* --- Konfirmasi hapus (menutupi baris) --- */
+.transaction-item__confirm {
   position: absolute;
   inset: 0;
-  background: var(--color-surface-container-lowest);
-  border: 1px solid var(--color-surface-container-high);
-  border-radius: var(--radius-lg);
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
-  gap: 10px;
-  z-index: 10;
-  font-size: 13px;
-  font-weight: 700;
+  gap: 12px;
+  padding: 0 8px 0 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-expense);
+  cursor: default;
+}
+
+.transaction-item__confirm-text {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
   color: var(--color-on-surface);
-  box-shadow: var(--shadow-sm);
 }
 
-.delete-confirm__btns {
+.transaction-item__confirm-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
-.confirm-btn {
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-family);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  border: none;
-  transition: all var(--transition-fast);
-}
-
-.confirm-btn--cancel {
-  background: var(--color-surface-container-low);
-  border: 1px solid var(--color-surface-container-high);
-  color: var(--color-on-surface-variant);
-}
-
-.confirm-btn--delete {
-  background: var(--color-expense);
-  color: #ffffff;
-}
-
-@media (max-width: 480px) {
+/* --- Mobile: ketuk baris untuk membuka detail (berisi duplikat/edit/hapus) --- */
+@media (max-width: 768px) {
   .transaction-item {
-    padding: 10px 8px;
-    gap: 8px;
+    gap: 12px;
+    padding: 10px 4px;
   }
 
-  .transaction-item__icon-box {
-    width: 36px;
-    height: 36px;
-    font-size: 18px;
-  }
-
-  .transaction-item__title {
-    font-size: 13px;
+  .transaction-item__actions {
+    display: none;
   }
 
   .transaction-item__amount {
-    font-size: 13px;
-  }
-
-  .action-btn {
-    width: 24px;
-    height: 24px;
-  }
-
-  .action-btn .material-symbols-outlined {
-    font-size: 13px;
-  }
-
-  .transaction-item__note {
-    max-width: 90px;
+    font-size: var(--font-size-sm);
   }
 }

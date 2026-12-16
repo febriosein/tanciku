@@ -1,0 +1,137 @@
+// Definisi tools untuk asisten (format OpenAI function calling)
+import { ALL_CATEGORY_IDS } from '../appContext';
+
+// Jenis tool menentukan perlakuannya:
+//  read  → dijalankan langsung, hanya membaca data
+//  app   → dijalankan langsung, mengatur tampilan aplikasi (tidak mengubah data)
+//  write → mengubah data, WAJIB dikonfirmasi pengguna lewat kartu aksi
+export const TOOL_KIND = {
+  get_summary: 'read',
+  list_transactions: 'read',
+  get_wallets: 'read',
+  navigate: 'app',
+  set_filter: 'app',
+  set_theme: 'app',
+  set_hide_balance: 'app',
+  add_transactions: 'write',
+  update_transactions: 'write',
+  delete_transactions: 'write',
+  add_wallet: 'write',
+  update_wallet: 'write',
+  delete_wallet: 'write',
+};
+
+const fn = (name, description, properties, required = []) => ({
+  type: 'function',
+  function: {
+    name,
+    description,
+    parameters: { type: 'object', properties, required, additionalProperties: false },
+  },
+});
+
+const DATE = { type: 'string', description: 'Tanggal format YYYY-MM-DD' };
+const TYPE = { type: 'string', enum: ['income', 'expense'] };
+
+export const buildTools = (wallets) => {
+  const walletIds = wallets.map((w) => w.id);
+  const WALLET = { type: 'string', enum: walletIds, description: 'id dompet' };
+  const CATEGORY = { type: 'string', enum: ALL_CATEGORY_IDS, description: 'id kategori' };
+
+  const txFields = {
+    type: TYPE,
+    amount: { type: 'number', description: 'Nominal rupiah, bilangan bulat positif' },
+    category: CATEGORY,
+    wallet: WALLET,
+    date: DATE,
+    note: { type: 'string', description: 'Catatan singkat' },
+  };
+
+  return [
+    fn('get_summary', 'Total pemasukan, pengeluaran, selisih, jumlah transaksi, dan kategori pengeluaran terbesar pada rentang tanggal.', {
+      start_date: DATE,
+      end_date: DATE,
+      type: TYPE,
+      category: CATEGORY,
+      wallet: WALLET,
+    }, ['start_date', 'end_date']),
+
+    fn('list_transactions', 'Cari transaksi. Pakai untuk menjawab pertanyaan rinci atau mendapatkan id sebelum mengubah/menghapus.', {
+      start_date: DATE,
+      end_date: DATE,
+      type: TYPE,
+      category: CATEGORY,
+      wallet: WALLET,
+      search: { type: 'string', description: 'Kata di catatan, nama kategori, atau nama dompet' },
+      min_amount: { type: 'number' },
+      max_amount: { type: 'number' },
+      sort: { type: 'string', enum: ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] },
+      limit: { type: 'integer', description: 'Maksimal 50, bawaan 20' },
+    }),
+
+    fn('get_wallets', 'Daftar dompet beserta saldo saat ini dan total saldo.', {}),
+
+    fn('add_transactions', 'Catat satu atau beberapa transaksi baru. Pengguna akan mengonfirmasi.', {
+      transactions: {
+        type: 'array',
+        items: { type: 'object', properties: txFields, required: ['type', 'amount', 'category', 'date'], additionalProperties: false },
+      },
+    }, ['transactions']),
+
+    fn('update_transactions', 'Ubah transaksi yang sudah ada (id dari list_transactions). Isi hanya kolom yang berubah. Pengguna akan mengonfirmasi.', {
+      updates: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { id: { type: 'string' }, ...txFields },
+          required: ['id'],
+          additionalProperties: false,
+        },
+      },
+    }, ['updates']),
+
+    fn('delete_transactions', 'Hapus transaksi (id dari list_transactions). Pengguna akan mengonfirmasi.', {
+      ids: { type: 'array', items: { type: 'string' } },
+    }, ['ids']),
+
+    fn('add_wallet', 'Tambah dompet baru. Pengguna akan mengonfirmasi.', {
+      label: { type: 'string', description: 'Nama dompet, maks 30 karakter' },
+      initial_balance: { type: 'number', description: 'Saldo awal rupiah' },
+    }, ['label']),
+
+    fn('update_wallet', 'Ubah nama atau saldo awal dompet. Pengguna akan mengonfirmasi.', {
+      id: WALLET,
+      label: { type: 'string' },
+      initial_balance: { type: 'number' },
+    }, ['id']),
+
+    fn('delete_wallet', 'Hapus dompet (bukan dompet utama); transaksinya dipindahkan ke dompet utama. Pengguna akan mengonfirmasi.', {
+      id: WALLET,
+    }, ['id']),
+
+    fn('navigate', 'Buka halaman aplikasi.', {
+      page: { type: 'string', enum: ['beranda', 'transaksi', 'statistik', 'pengaturan', 'asisten'] },
+    }, ['page']),
+
+    fn('set_filter', 'Atur filter/periode yang tampil di Beranda & Transaksi. Kolom yang tidak diisi direset ke "semua".', {
+      period: { type: 'string', enum: ['month', '7days', '30days', 'year', 'custom', 'all'] },
+      month: { type: 'integer', description: '1–12, untuk period=month' },
+      year: { type: 'integer', description: 'untuk period=month atau year' },
+      start_date: DATE,
+      end_date: DATE,
+      type: TYPE,
+      category: CATEGORY,
+      wallet: WALLET,
+      search: { type: 'string' },
+      open_transactions: { type: 'boolean', description: 'Buka halaman Transaksi setelahnya (bawaan true)' },
+    }, ['period']),
+
+    fn('set_theme', 'Ganti tema tampilan.', {
+      theme: { type: 'string', enum: ['light', 'dark'] },
+    }, ['theme']),
+
+    fn('set_hide_balance', 'Sembunyikan atau tampilkan nominal saldo di Beranda.', {
+      hidden: { type: 'boolean' },
+    }, ['hidden']),
+  ];
+};

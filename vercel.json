@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/ai/:path*", "destination": "/api/ai?route=:path*" },
+    { "source": "/:path((?!api/).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/ai.js": { "maxDuration": 60 }
+  }
+}

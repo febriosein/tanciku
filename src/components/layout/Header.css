@@ -1,107 +1,45 @@
 .page-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 24px;
   gap: 16px;
-  flex-wrap: wrap;
+  margin-bottom: 24px;
 }
 
 .page-header__titles {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.page-header__greeting-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  min-width: 0;
 }
 
 .page-header__title {
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.025em;
-  color: var(--color-on-surface);
   line-height: 1.2;
-}
-
-@media (min-width: 1024px) {
-  .page-header__title {
-    font-size: 30px;
-  }
-}
-
-.page-header__wave-emoji {
-  font-size: 26px;
-  display: inline-block;
-  transform-origin: 70% 70%;
-  animation: wave-animation 2.5s infinite;
-}
-
-@keyframes wave-animation {
-  0% { transform: rotate(0deg); }
-  10% { transform: rotate(14deg); }
-  20% { transform: rotate(-8deg); }
-  30% { transform: rotate(14deg); }
-  40% { transform: rotate(-4deg); }
-  50% { transform: rotate(10deg); }
-  60% { transform: rotate(0deg); }
-  100% { transform: rotate(0deg); }
+  color: var(--color-on-surface);
 }
 
 .page-header__subtitle {
-  font-size: 14px;
-  font-weight: 500;
+  margin-top: 4px;
+  font-size: var(--font-size-base);
   color: var(--color-on-surface-variant);
-  line-height: 1.4;
 }
 
-.page-header__actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* Gradient Primary Add Button from the template */
 .page-header__add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  border-radius: 12px;
-  background: linear-gradient(to right, #059669, #0d9488);
-  color: #ffffff;
-  border: none;
-  font-family: var(--font-family);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
-  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
-.page-header__add-btn:hover {
-  background: linear-gradient(to right, #10b981, #14b8a6);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(5, 150, 105, 0.35);
-}
-
-.page-header__add-btn:active {
-  transform: translateY(0);
-}
-
-.page-header__add-svg {
-  width: 16px;
-  height: 16px;
-}
-
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .page-header {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .page-header__title {
     font-size: 22px;
+  }
+  .page-header__subtitle {
+    font-size: var(--font-size-sm);
+  }
+  /* Di mobile, tambah transaksi lewat tombol + di navigasi bawah */
+  .page-header__add-btn {
+    display: none;
   }
 }

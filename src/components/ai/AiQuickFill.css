@@ -1,0 +1,91 @@
+.ai-fill {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-fill__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ai-fill__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.ai-fill__btn .material-symbols-outlined {
+  font-size: 20px;
+  color: var(--color-primary);
+}
+
+.ai-fill__btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+.ai-fill__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-fill__btn--listening,
+.ai-fill__btn--listening:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--color-expense);
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
+}
+
+.ai-fill__btn--listening .material-symbols-outlined {
+  color: var(--color-expense);
+}
+
+.ai-fill__spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.ai-fill__notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.ai-fill__notice--info { background: var(--color-surface-container); color: var(--color-on-surface-variant); }
+.ai-fill__notice--success { background: var(--color-income-bg); color: var(--color-income); }
+.ai-fill__notice--warn { background: var(--color-warning-bg); color: var(--color-warning); }
+.ai-fill__notice--error { background: var(--color-expense-bg); color: var(--color-expense); }
+
+.ai-fill__pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-expense);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.ai-fill__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

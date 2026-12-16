@@ -1,33 +1,35 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
+const read = (key, initialValue) => {
+  try {
+    const item = window.localStorage.getItem(key);
+    return item ? JSON.parse(item) : initialValue;
+  } catch (error) {
+    console.error('Error reading localStorage key "' + key + '":', error);
+    return initialValue;
+  }
+};
+
+// Setter stabil (tidak berubah antar render) dan hanya menulis bila isi berubah,
+// supaya tab/jendela lain tidak tertimpa oleh tulis-ulang yang tidak perlu.
 export const useLocalStorage = (key, initialValue) => {
-  const [storedValue, setStoredValue] = useState(() => {
-    try {
-      const item = window.localStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      console.error('Error reading localStorage key "' + key + '":', error);
-      return initialValue;
-    }
-  });
+  const [storedValue, setStoredValue] = useState(() => read(key, initialValue));
+  const lastWritten = useRef(null);
 
-  const setValue = (value) => {
-    try {
-      const valueToStore = value instanceof Function ? value(storedValue) : value;
-      setStoredValue(valueToStore);
-      window.localStorage.setItem(key, JSON.stringify(valueToStore));
-    } catch (error) {
-      console.error('Error setting localStorage key "' + key + '":', error);
-    }
-  };
-
-  useEffect(() => {
-    try {
-      const item = window.localStorage.getItem(key);
-      if (item) setStoredValue(JSON.parse(item));
-    } catch (error) {
-      console.error(error);
-    }
+  const setValue = useCallback((value) => {
+    setStoredValue((prev) => {
+      const next = value instanceof Function ? value(prev) : value;
+      try {
+        const serialized = JSON.stringify(next);
+        if (serialized !== lastWritten.current && serialized !== window.localStorage.getItem(key)) {
+          window.localStorage.setItem(key, serialized);
+        }
+        lastWritten.current = serialized;
+      } catch (error) {
+        console.error('Error setting localStorage key "' + key + '":', error);
+      }
+      return next;
+    });
   }, [key]);
 
   return [storedValue, setValue];

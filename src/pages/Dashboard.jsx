@@ -10,107 +10,35 @@ import TransactionList from '../components/transactions/TransactionList';
 import FilterBar from '../components/transactions/FilterBar';
 import WalletModal from '../components/wallets/WalletModal';
 import { formatCurrency } from '../utils/formatCurrency';
+import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
 import { formatMonthLabel, formatDateShort } from '../utils/formatDate';
 import './Dashboard.css';
 
-// SVG Icon renderer based on wallet ID / icon type
-const WalletCardIcon = ({ wallet }) => {
-  const iconId = wallet.id || '';
-  if (iconId === 'cash') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <rect height="12" rx="2" width="18" x="3" y="6" />
-        <circle cx="12" cy="12" r="2" />
-      </svg>
-    );
+const getPeriodLabel = (filter) => {
+  switch (filter.mode) {
+    case '7days': return '7 hari terakhir';
+    case '30days': return '30 hari terakhir';
+    case 'year': return `Tahun ${filter.year}`;
+    case 'custom': return `${formatDateShort(filter.startDate)} – ${formatDateShort(filter.endDate)}`;
+    case 'all': return 'Semua waktu';
+    default: return formatMonthLabel(filter.year, filter.month);
   }
-  if (iconId === 'bca' || iconId === 'mandiri') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <path d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.5m-15 10.5V10.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (iconId === 'gopay') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" fill="currentColor" r="3" />
-      </svg>
-    );
-  }
-  if (iconId === 'ovo') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <rect height="14" rx="3" width="18" x="3" y="5" />
-        <circle cx="14" cy="12" r="2" />
-      </svg>
-    );
-  }
-  if (iconId === 'dana') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (iconId === 'shopeepay') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <path d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25c-.67 0-1.19-.578-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (iconId === 'other_wallet') {
-    return (
-      <svg className="wallet-card-svg" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <path d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  return <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>{wallet.icon || 'account_balance_wallet'}</span>;
-};
-
-// Background colors for wallet icon boxes from the template
-const getWalletBoxStyle = (id, defaultColor) => {
-  if (id === 'cash') return { backgroundColor: '#ecfdf5', color: '#059669' };
-  if (id === 'bca') return { backgroundColor: '#f0f9ff', color: '#0284c7' };
-  if (id === 'mandiri') return { backgroundColor: '#eff6ff', color: '#1d4ed8' };
-  if (id === 'gopay') return { backgroundColor: '#f0fdfa', color: '#0d9488' };
-  if (id === 'ovo') return { backgroundColor: '#faf5ff', color: '#9333ea' };
-  if (id === 'dana') return { backgroundColor: '#f0f9ff', color: '#0ea5e9' };
-  if (id === 'shopeepay') return { backgroundColor: '#fff7ed', color: '#ea580c' };
-  if (id === 'other_wallet') return { backgroundColor: '#f1f5f9', color: '#475569' };
-  return { backgroundColor: `${defaultColor}15`, color: defaultColor };
 };
 
 const Dashboard = () => {
   const { summary, filter, wallets, dispatch } = useTransactions();
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [selectedWalletToEdit, setSelectedWalletToEdit] = useState(null);
+  const [hideBalance] = useHideBalance();
 
-  // Dynamic filter label
-  let subtitleLabel = '';
-  if (filter.mode === '7days') {
-    subtitleLabel = 'Ringkasan 7 Hari Terakhir';
-  } else if (filter.mode === '30days') {
-    subtitleLabel = 'Ringkasan 30 Hari Terakhir';
-  } else if (filter.mode === 'year') {
-    subtitleLabel = `Ringkasan Tahun ${filter.year}`;
-  } else if (filter.mode === 'custom') {
-    subtitleLabel = `Rentang: ${formatDateShort(filter.startDate)} - ${formatDateShort(filter.endDate)}`;
-  } else if (filter.mode === 'all') {
-    subtitleLabel = 'Ringkasan Semua Waktu';
-  } else {
-    subtitleLabel = `Bulan ${formatMonthLabel(filter.year, filter.month)}`;
-  }
+  const activeWallet = wallets.find((w) => w.id === filter?.wallet);
+
+  const setWalletFilter = (walletId) => {
+    dispatch({ type: 'SET_FILTER', payload: { wallet: walletId } });
+  };
 
   const handleWalletClick = (walletId) => {
-    dispatch({
-      type: 'SET_FILTER',
-      payload: { wallet: filter.wallet === walletId ? 'all' : walletId },
-    });
+    setWalletFilter(filter.wallet === walletId ? 'all' : walletId);
   };
 
   const handleOpenAddWallet = () => {
@@ -126,124 +54,123 @@ const Dashboard = () => {
 
   return (
     <>
-      <Header
-        showGreeting={true}
-        subtitle={subtitleLabel}
-      />
+      <Header showGreeting subtitle={getPeriodLabel(filter)} />
 
-      <div className="dashboard-suite">
-        {/* Total Saldo Hero Card */}
+      <div className="dashboard">
         <TotalBalanceCard />
 
-        {/* Filter Bar */}
-        <FilterBar showTypeFilter={false} showWalletFilter={true} />
+        {/* Semua filter yang memengaruhi angka di halaman ini harus terlihat */}
+        <FilterBar showTypeFilter showWalletFilter />
 
-        {/* Quick Stats Bento */}
-        <div className="dashboard-suite__summary">
-          <SummaryCard type="balance" amount={summary.balance} />
+        <div className="dashboard__stats">
           <SummaryCard type="income" amount={summary.income} />
           <SummaryCard type="expense" amount={summary.expense} />
+          <SummaryCard type="balance" amount={summary.balance} />
         </div>
 
-        {/* Wallets Breakdown Section */}
-        <section className="dashboard-suite__wallets-section" data-purpose="wallets-grid-section">
-          <div className="dashboard-suite__wallets-header">
-            <div>
-              <h2 className="dashboard-suite__section-title">Rincian Saldo Per Dompet</h2>
-              <p className="dashboard-suite__section-sub">
-                Klik kartu untuk filter transaksi · Tekan ikon pensil untuk mengedit
-              </p>
+        {/* Dompet */}
+        <section className="dashboard__wallets-section" data-purpose="wallets-grid-section">
+          <div className="ui-section-header">
+            <div className="dashboard__title-row">
+              <h2 className="ui-section-title">Dompet</h2>
+              {activeWallet && (
+                <button
+                  type="button"
+                  className="dashboard__filter-chip"
+                  onClick={() => setWalletFilter('all')}
+                  aria-label={`Hapus filter ${activeWallet.label}`}
+                >
+                  <span>{activeWallet.label}</span>
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              className="dashboard-suite__wallet-add-btn"
-              onClick={handleOpenAddWallet}
-            >
-              <svg className="dashboard-suite__btn-plus-svg" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path d="M12 4.5v15m7.5-7.5h-15" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span>Tambah Dompet</span>
+            <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={handleOpenAddWallet}>
+              <span className="material-symbols-outlined">add</span>
+              <span>Tambah</span>
             </button>
           </div>
 
-          <div className="dashboard-suite__wallets-grid">
+          <div className="dashboard__wallets">
             {wallets.map((w) => {
               const bal = w.balance || 0;
               const isSelected = filter?.wallet === w.id;
-              const boxStyle = getWalletBoxStyle(w.id, w.color);
 
               return (
                 <div
                   key={w.id}
-                  className={`dashboard-wallet-card ${isSelected ? 'dashboard-wallet-card--selected' : ''}`}
+                  className={`wallet-card ${isSelected ? 'wallet-card--selected' : ''}`}
+                  style={{ '--w-color': w.color }}
                   onClick={() => handleWalletClick(w.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleWalletClick(w.id);
+                    }
+                  }}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && handleWalletClick(w.id)}
+                  aria-pressed={isSelected}
                   title={`Filter transaksi ${w.label}`}
                 >
-                  <div className="dashboard-wallet-card__top">
-                    <div className="dashboard-wallet-card__icon-box" style={boxStyle}>
-                      <WalletCardIcon wallet={w} />
-                    </div>
-                    <span className="dashboard-wallet-card__name">{w.label}</span>
+                  <div className="wallet-card__top">
+                    <span className="wallet-card__icon" aria-hidden="true">
+                      <span className="material-symbols-outlined">{w.icon || 'account_balance_wallet'}</span>
+                    </span>
                     <button
                       type="button"
-                      className="dashboard-wallet-card__edit-btn"
+                      className="ui-icon-btn ui-icon-btn--sm wallet-card__edit"
                       onClick={(e) => handleOpenEditWallet(e, w)}
-                      title={`Edit dompet ${w.label}`}
-                      aria-label="Edit Dompet"
+                      aria-label={`Edit dompet ${w.label}`}
+                      title="Edit dompet"
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>edit</span>
+                      <span className="material-symbols-outlined">edit</span>
                     </button>
                   </div>
-                  <p className={`dashboard-wallet-card__balance ${bal < 0 ? 'text-expense' : ''}`}>
-                    {formatCurrency(bal)}
-                  </p>
+                  <span className="wallet-card__name">{w.label}</span>
+                  <span className={`wallet-card__balance ui-amount ${bal < 0 && !hideBalance ? 'text-expense' : ''}`}>
+                    {hideBalance ? HIDDEN_AMOUNT : formatCurrency(bal)}
+                  </span>
                 </div>
               );
             })}
           </div>
         </section>
 
-        {/* Charts Row */}
-        <section className="dashboard-suite__charts" data-purpose="charts-analytics">
-          {/* 6-Month Trend Chart */}
-          <div className="dashboard-chart-card">
-            <div className="dashboard-chart-card__header">
-              <h3 className="dashboard-chart-card__title">Tren 6 Bulan Terakhir</h3>
-              <div className="dashboard-chart-card__legend">
-                <span className="dashboard-legend-item">
-                  <span className="dashboard-legend-dot dashboard-legend-dot--income" />
+        {/* Grafik */}
+        <div className="dashboard__charts" data-purpose="charts-analytics">
+          <section className="ui-card">
+            <div className="ui-section-header">
+              <h2 className="ui-section-title">Tren 6 bulan</h2>
+              <div className="dashboard__legend">
+                <span className="dashboard__legend-item">
+                  <span className="dashboard__legend-dot dashboard__legend-dot--income" />
                   Pemasukan
                 </span>
-                <span className="dashboard-legend-item">
-                  <span className="dashboard-legend-dot dashboard-legend-dot--expense" />
+                <span className="dashboard__legend-item">
+                  <span className="dashboard__legend-dot dashboard__legend-dot--expense" />
                   Pengeluaran
                 </span>
               </div>
             </div>
             <LineChart />
-          </div>
+          </section>
 
-          {/* Expense Distribution */}
-          <div className="dashboard-chart-card">
-            <div className="dashboard-chart-card__header">
-              <h3 className="dashboard-chart-card__title">Distribusi Pengeluaran</h3>
+          <section className="ui-card">
+            <div className="ui-section-header">
+              <h2 className="ui-section-title">Pengeluaran per kategori</h2>
             </div>
             <DonutChart />
-          </div>
-        </section>
+          </section>
+        </div>
 
-        {/* Recent Transactions */}
-        <section className="dashboard-suite__recent-card" data-purpose="recent-transactions-card">
-          <div className="dashboard-suite__recent-header">
-            <h3 className="dashboard-suite__recent-title">Transaksi Terbaru</h3>
-            <Link to="/transactions" className="dashboard-suite__view-all-link">
-              <span>Lihat Semua</span>
-              <svg className="dashboard-suite__arrow-svg" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                <path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+        {/* Transaksi terbaru */}
+        <section className="ui-card dashboard__recent" data-purpose="recent-transactions-card">
+          <div className="ui-section-header">
+            <h2 className="ui-section-title">Transaksi terbaru</h2>
+            <Link to="/transactions" className="dashboard__link">
+              Lihat semua
+              <span className="material-symbols-outlined">chevron_right</span>
             </Link>
           </div>
           <TransactionList limit={5} />

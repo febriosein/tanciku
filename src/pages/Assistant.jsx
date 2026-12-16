@@ -1,0 +1,332 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAssistant } from '../ai/assistant/assistantStore';
+import { useAiStatus } from '../hooks/useAiStatus';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import RichText from '../components/ai/RichText';
+import './Assistant.css';
+
+const SUGGESTIONS = [
+  { icon: 'insights', text: 'Berapa pengeluaranku bulan ini?' },
+  { icon: 'add_circle', text: 'Catat makan siang 35 ribu' },
+  { icon: 'pie_chart', text: 'Kategori apa yang paling boros bulan ini?' },
+  { icon: 'search', text: 'Tampilkan transaksi di atas 500 ribu' },
+];
+
+const STATUS = {
+  pending: { icon: 'pending', label: 'Menunggu persetujuan' },
+  done: { icon: 'check_circle', label: 'Diterapkan' },
+  cancelled: { icon: 'block', label: 'Dibatalkan' },
+  undone: { icon: 'undo', label: 'Diurungkan' },
+  failed: { icon: 'error', label: 'Sebagian gagal' },
+  expired: { icon: 'schedule', label: 'Kedaluwarsa' },
+};
+
+const ActionCard = ({ item, busy, canUndo, onConfirm, onCancel, onUndo }) => {
+  const status = STATUS[item.status] || STATUS.pending;
+  return (
+    <div className={`ai-action ai-action--${item.status} ${item.danger ? 'ai-action--danger' : ''}`}>
+      <div className="ai-action__status">
+        <span className="material-symbols-outlined">{status.icon}</span>
+        {status.label}
+      </div>
+
+      {item.groups.map((group, i) => (
+        <div className="ai-action__group" key={i}>
+          <p className="ai-action__title">
+            <span className="material-symbols-outlined">{group.icon || 'bolt'}</span>
+            {group.title}
+          </p>
+          <ul className="ai-action__lines">
+            {group.lines.map((line, j) => <li key={j}>{line}</li>)}
+          </ul>
+        </div>
+      ))}
+
+      {item.status === 'pending' && (
+        <div className="ai-action__buttons">
+          <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={onCancel} disabled={busy}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className={`ui-btn ui-btn--sm ${item.danger ? 'ui-btn--danger' : 'ui-btn--primary'}`}
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            Setujui
+          </button>
+        </div>
+      )}
+
+      {item.status === 'done' && canUndo && (
+        <div className="ai-action__buttons">
+          <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onUndo}>
+            <span className="material-symbols-outlined">undo</span>
+            Urungkan
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Composer = ({ disabled, busy, onSend, onStop }) => {
+  const [text, setText] = useState('');
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const fileRef = useRef(null);
+  const textRef = useRef(null);
+
+  const speech = useSpeechRecognition({
+    // Selesai bicara → langsung dikirim ke asisten
+    onFinal: (spoken) => onSend({ text: spoken }),
+  });
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const clearFile = () => {
+    setFile(null);
+    setPreview(null);
+  };
+
+  const submit = (e) => {
+    e?.preventDefault();
+    if (busy || disabled || (!text.trim() && !file)) return;
+    onSend({ text, file });
+    setText('');
+    clearFile();
+  };
+
+  const onPick = (e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    setFile(picked);
+    setPreview(URL.createObjectURL(picked));
+  };
+
+  const canSend = Boolean(text.trim() || file);
+
+  return (
+    <form className="ai-composer" onSubmit={submit}>
+      {speech.listening && (
+        <div className="ai-composer__live" aria-live="polite">
+          <span className="ai-composer__pulse" aria-hidden="true" />
+          {speech.interim || 'Mendengarkan… silakan bicara'}
+        </div>
+      )}
+      {speech.error && !speech.listening && <div className="ai-composer__error">{speech.error}</div>}
+
+      {preview && (
+        <div className="ai-composer__attachment">
+          <img src={preview} alt="Foto struk yang dilampirkan" />
+          <span>Foto struk</span>
+          <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={clearFile} aria-label="Hapus lampiran">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      )}
+
+      <div className="ai-composer__row">
+        <button
+          type="button"
+          className="ui-icon-btn"
+          onClick={() => fileRef.current?.click()}
+          disabled={disabled || busy}
+          aria-label="Lampirkan foto struk"
+          title="Foto struk"
+        >
+          <span className="material-symbols-outlined">add_photo_alternate</span>
+        </button>
+
+        <textarea
+          ref={textRef}
+          className="ai-composer__input"
+          rows={1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="Tanya atau beri perintah…"
+          aria-label="Pesan untuk asisten"
+          disabled={disabled}
+        />
+
+        {busy ? (
+          <button type="button" className="ai-composer__send ai-composer__send--stop" onClick={onStop} aria-label="Hentikan">
+            <span className="material-symbols-outlined">stop</span>
+          </button>
+        ) : canSend ? (
+          <button type="submit" className="ai-composer__send" disabled={disabled} aria-label="Kirim">
+            <span className="material-symbols-outlined">arrow_upward</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`ai-composer__send ai-composer__send--mic ${speech.listening ? 'is-listening' : ''}`}
+            onClick={() => (speech.listening ? speech.stop() : speech.start())}
+            disabled={disabled || !speech.supported}
+            aria-label={speech.listening ? 'Berhenti merekam' : 'Bicara'}
+            title={speech.supported ? 'Bicara' : 'Browser ini tidak mendukung input suara'}
+          >
+            <span className="material-symbols-outlined">{speech.listening ? 'stop' : 'mic'}</span>
+          </button>
+        )}
+      </div>
+
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPick} />
+    </form>
+  );
+};
+
+const Assistant = () => {
+  const { items, busy, send, confirm, cancel, undo, canUndo, stop, retry, reset } = useAssistant();
+  const ai = useAiStatus();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const endRef = useRef(null);
+
+  // Kalimat yang diteruskan dari form transaksi (mis. hasil suara berisi beberapa transaksi)
+  const forwarded = location.state?.prompt;
+  useEffect(() => {
+    if (!forwarded || !ai.ready) return;
+    navigate(location.pathname, { replace: true, state: null });
+    send({ text: forwarded });
+  }, [forwarded, ai.ready, navigate, location.pathname, send]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [items.length, busy]);
+
+  const lastItem = items[items.length - 1];
+
+  return (
+    <div className="assistant">
+      <header className="page-header assistant__header">
+        <div className="page-header__titles">
+          <h1 className="page-header__title">Asisten</h1>
+          <p className="page-header__subtitle">Tanya, catat, dan atur keuanganmu</p>
+        </div>
+        {items.length > 0 && (
+          <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={reset} disabled={busy}>
+            <span className="material-symbols-outlined">edit_square</span>
+            <span>Chat baru</span>
+          </button>
+        )}
+      </header>
+
+      {!ai.ready && ai.reason !== 'loading' && (
+        <div className="assistant__notice" role="status">
+          <span className="material-symbols-outlined">info</span>
+          <span>{ai.message}</span>
+          {ai.reason === 'no_key' && <Link to="/settings">Atur</Link>}
+        </div>
+      )}
+
+      <div className="assistant__thread">
+        {items.length === 0 ? (
+          <div className="assistant__intro">
+            <div className="assistant__intro-icon">
+              <span className="material-symbols-outlined">auto_awesome</span>
+            </div>
+            <p className="assistant__intro-title">Ada yang bisa dibantu?</p>
+            <div className="assistant__suggestions">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s.text}
+                  type="button"
+                  className="assistant__suggestion"
+                  onClick={() => send({ text: s.text })}
+                  disabled={!ai.ready || busy}
+                >
+                  <span className="material-symbols-outlined">{s.icon}</span>
+                  {s.text}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          items.map((item) => {
+            if (item.role === 'user') {
+              return (
+                <div key={item.id} className="ai-msg ai-msg--user">
+                  {item.thumb && <img className="ai-msg__thumb" src={item.thumb} alt="Foto struk" />}
+                  {item.text && <p>{item.text}</p>}
+                </div>
+              );
+            }
+            if (item.role === 'assistant') {
+              return (
+                <div key={item.id} className="ai-msg ai-msg--assistant">
+                  <RichText text={item.text} />
+                </div>
+              );
+            }
+            if (item.role === 'event') {
+              return (
+                <div key={item.id} className="ai-event">
+                  <span className="material-symbols-outlined">{item.icon || 'bolt'}</span>
+                  {item.text}
+                </div>
+              );
+            }
+            if (item.role === 'action') {
+              return (
+                <ActionCard
+                  key={item.id}
+                  item={item}
+                  busy={busy}
+                  canUndo={canUndo(item.id)}
+                  onConfirm={() => confirm(item.id)}
+                  onCancel={() => cancel(item.id)}
+                  onUndo={() => undo(item.id)}
+                />
+              );
+            }
+            return (
+              <div key={item.id} className="ai-error" role="alert">
+                <span className="material-symbols-outlined">error</span>
+                <span>{item.text}</span>
+                {item === lastItem && !busy && (
+                  <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={retry}>
+                    Coba lagi
+                  </button>
+                )}
+              </div>
+            );
+          })
+        )}
+
+        {busy && (
+          <div className="ai-typing" aria-label="Asisten sedang mengetik">
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <div className="assistant__composer-wrap">
+        <Composer disabled={!ai.ready} busy={busy} onSend={send} onStop={stop} />
+        <p className="assistant__disclaimer">AI bisa keliru — periksa sebelum menyetujui perubahan.</p>
+      </div>
+    </div>
+  );
+};
+
+export default Assistant;

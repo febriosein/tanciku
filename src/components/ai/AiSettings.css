@@ -1,0 +1,36 @@
+.ai-settings__status--ok { color: var(--color-income); font-weight: 600; }
+.ai-settings__status--warn { color: var(--color-warning); font-weight: 600; }
+
+.ai-settings__masked {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.ai-settings__wrap {
+  white-space: normal;
+  line-height: 1.45;
+}
+
+.ai-settings__key-row {
+  align-items: flex-start;
+}
+
+.ai-settings__key-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-settings__key-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-settings__key-input .ui-input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}

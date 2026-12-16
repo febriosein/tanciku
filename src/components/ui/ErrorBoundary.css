@@ -1,0 +1,50 @@
+.error-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-background);
+}
+
+.error-screen__card {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+
+.error-screen__icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
+}
+
+.error-screen__icon .material-symbols-outlined {
+  font-size: 26px;
+}
+
+.error-screen__title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-on-surface);
+}
+
+.error-screen__desc {
+  margin-top: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.error-screen__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}

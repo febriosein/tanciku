@@ -1,8 +1,32 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getCategoryById } from './categories';
-import { formatDate } from './formatDate';
+import { formatDate, todayISO } from './formatDate';
 import { formatCurrency } from './formatCurrency';
+
+// Diganti jsPDF dengan jumlah halaman sebenarnya lewat doc.putTotalPages()
+const TOTAL_PAGES_EXP = '{total_pages_count_string}';
+
+// Helvetica bawaan jsPDF hanya bisa menulis WinAnsi (Latin-1 + tanda baca ini).
+// Satu karakter di luar itu membuat jsPDF menulis seluruh teks sebagai UTF-16
+// sehingga hasilnya berantakan — jadi teks pengguna dibersihkan dulu.
+const WIN_ANSI_EXTRA = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
+const EMOJI_RE = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]/u;
+// Pelengkap emoji: ZWJ, variation selector, keycap
+const isEmojiPart = (ch) => {
+  const cp = ch.codePointAt(0);
+  return cp === 0x200d || cp === 0x20e3 || (cp >= 0xfe00 && cp <= 0xfe0f) || EMOJI_RE.test(ch);
+};
+
+// Emoji dibuang, karakter non-Latin lain diganti '?'
+const pdfText = (value) => {
+  let out = '';
+  for (const ch of String(value ?? '').normalize('NFC')) {
+    if (ch.charCodeAt(0) <= 0xff || WIN_ANSI_EXTRA.has(ch)) out += ch;
+    else if (!isEmojiPart(ch)) out += '?';
+  }
+  return out.replace(/[ \t]{2,}/g, ' ').trim();
+};
 
 /**
  * Generates and downloads a clean, professional financial statement in PDF format.
@@ -35,16 +59,17 @@ export const exportPDF = (transactions, summary, filterDesc, profile, wallets) =
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
-  const dateStr = new Date().toLocaleDateString('id-ID', {
+  // Waktu lokal perangkat (tanpa klaim zona waktu)
+  const dateStr = new Date().toLocaleString('id-ID', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
-  const userName = profile?.name || 'Pengguna';
-  const period = filterDesc || 'Semua Waktu';
-  doc.text(`Pengguna: ${userName}   |   Periode: ${period}   |   Dicetak: ${dateStr} WIB`, margin + 6, margin + 16);
+  const userName = pdfText(profile?.name) || 'Pengguna';
+  const period = pdfText(filterDesc) || 'Semua Waktu';
+  doc.text(`Pengguna: ${userName}   |   Periode: ${period}   |   Dicetak: ${dateStr}`, margin + 6, margin + 16);
 
   // 2. Summary Metrics Boxes
   const summaryY = margin + 26;
@@ -107,9 +132,9 @@ export const exportPDF = (transactions, summary, filterDesc, profile, wallets) =
       idx + 1,
       formatDate(t.date),
       isIncome ? 'Pemasukan' : 'Pengeluaran',
-      cat?.label || t.category || '-',
-      walletName,
-      t.note || '-',
+      pdfText(cat?.label || t.category) || '-',
+      pdfText(walletName) || '-',
+      pdfText(t.note) || '-',
       amountStr,
     ];
   });
@@ -157,19 +182,20 @@ export const exportPDF = (transactions, summary, filterDesc, profile, wallets) =
       doc.setFontSize(7.5);
       doc.setTextColor(148, 163, 184);
       doc.setFont('helvetica', 'normal');
-      const pageStr = `Halaman ${data.pageNumber} dari ${doc.internal.getNumberOfPages()}`;
-      doc.text(
-        `Tanciku — Catatan Keuangan Modern  |  ${pageStr}`,
-        pageWidth / 2,
-        pageHeight - 7,
-        { align: 'center' }
-      );
+      const footer = `Tanciku — Catatan Keuangan Modern  |  Halaman ${data.pageNumber} dari ${TOTAL_PAGES_EXP}`;
+      // Rata tengah manual: lebar diukur dengan angka perkiraan, bukan teks alias yang panjang
+      const footerWidth = doc.getTextWidth(footer.replace(TOTAL_PAGES_EXP, String(data.pageNumber)));
+      doc.text(footer, (pageWidth - footerWidth) / 2, pageHeight - 7);
     },
     margin: { left: margin, right: margin, bottom: 14 },
   });
 
-  // 4. Download PDF
-  const filenameDate = new Date().toISOString().split('T')[0];
-  const filename = `tanciku_laporan_${filenameDate}.pdf`;
+  // Ganti alias dengan total halaman setelah semua halaman selesai dibuat
+  if (typeof doc.putTotalPages === 'function') {
+    doc.putTotalPages(TOTAL_PAGES_EXP);
+  }
+
+  // 4. Download PDF (tanggal lokal, bukan UTC)
+  const filename = `tanciku_laporan_${todayISO()}.pdf`;
   doc.save(filename);
 };

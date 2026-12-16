@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Download, FileText } from 'lucide-react';
 import Header from '../components/layout/Header';
 import FilterBar from '../components/transactions/FilterBar';
 import TransactionList from '../components/transactions/TransactionList';
@@ -10,8 +9,38 @@ import { getCategoryById } from '../utils/categories';
 import { exportCSV } from '../utils/exportCSV';
 import { exportPDF } from '../utils/exportPDF';
 import { formatCurrency, formatCompact } from '../utils/formatCurrency';
-import { formatMonthLabel, formatDateShort } from '../utils/formatDate';
+import { formatMonthLabel, formatDateShort, parseISODate, todayISO } from '../utils/formatDate';
 import './Transactions.css';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysBetween = (startISO, endISO) =>
+  Math.round((parseISODate(endISO) - parseISODate(startISO)) / DAY_MS) + 1;
+
+// Jumlah hari dalam periode filter aktif (yang belum lewat tidak dihitung)
+const getPeriodDays = (filter, transactions) => {
+  const today = todayISO();
+  const now = new Date();
+  const earliest = transactions.reduce((min, t) => (t.date < min ? t.date : min), today);
+
+  switch (filter.mode) {
+    case '7days': return 7;
+    case '30days': return 30;
+    case 'month': {
+      const isCurrent = filter.year === now.getFullYear() && filter.month === now.getMonth();
+      return isCurrent ? now.getDate() : new Date(filter.year, filter.month + 1, 0).getDate();
+    }
+    case 'year': {
+      const isCurrent = filter.year === now.getFullYear();
+      return isCurrent ? daysBetween(`${filter.year}-01-01`, today) : daysBetween(`${filter.year}-01-01`, `${filter.year}-12-31`);
+    }
+    case 'custom': {
+      const end = filter.endDate && filter.endDate < today ? filter.endDate : today;
+      return Math.max(1, daysBetween(filter.startDate || earliest, end));
+    }
+    default:
+      return Math.max(1, daysBetween(earliest, today));
+  }
+};
 
 const Transactions = () => {
   const { filteredTransactions, summary, filter, wallets, profile, dispatch } = useTransactions();
@@ -51,8 +80,9 @@ const Transactions = () => {
     : null;
   const largestExpenseCategory = largestExpense ? getCategoryById(largestExpense.category) : null;
 
-  const uniqueDaysCount = new Set(filteredTransactions.map((t) => t.date)).size || 1;
-  const dailyAverageExpense = expenses.reduce((sum, t) => sum + t.amount, 0) / uniqueDaysCount;
+  // Rata-rata per hari = total pengeluaran ÷ jumlah hari dalam periode (bukan hanya hari yang ada transaksinya)
+  const periodDays = getPeriodDays(filter, filteredTransactions);
+  const dailyAverageExpense = expenses.reduce((sum, t) => sum + t.amount, 0) / periodDays;
 
   const categoryFrequency = expenses.reduce((acc, t) => {
     acc[t.category] = (acc[t.category] || 0) + 1;
@@ -60,6 +90,12 @@ const Transactions = () => {
   }, {});
   const topCategoryEntry = Object.entries(categoryFrequency).sort((a, b) => b[1] - a[1])[0];
   const topCategory = topCategoryEntry ? getCategoryById(topCategoryEntry[0]) : null;
+
+  // Pilihan hanya berlaku untuk transaksi yang sedang terlihat. Transaksi yang
+  // tersembunyi oleh filter tidak pernah ikut terhapus/dipindahkan.
+  const visibleIds = new Set(filteredTransactions.map((t) => t.id));
+  const selected = selectedIds.filter((id) => visibleIds.has(id));
+  const allSelected = filteredTransactions.length > 0 && selected.length === filteredTransactions.length;
 
   // Selection Handlers
   const handleToggleSelect = (id) => {
@@ -69,7 +105,7 @@ const Transactions = () => {
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.length === filteredTransactions.length) {
+    if (allSelected) {
       setSelectedIds([]);
     } else {
       setSelectedIds(filteredTransactions.map((t) => t.id));
@@ -83,8 +119,8 @@ const Transactions = () => {
 
   // Bulk Actions
   const handleConfirmBulkDelete = () => {
-    const count = selectedIds.length;
-    dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: selectedIds });
+    const count = selected.length;
+    dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: selected });
     toast.info(`${count} transaksi terpilih telah dihapus.`);
     setSelectedIds([]);
     setIsSelectionMode(false);
@@ -96,11 +132,11 @@ const Transactions = () => {
       toast.error('Pilih dompet tujuan terlebih dahulu');
       return;
     }
-    const count = selectedIds.length;
+    const count = selected.length;
     const targetWallet = wallets.find((w) => w.id === targetWalletId);
     dispatch({
       type: 'CHANGE_MULTIPLE_WALLET',
-      payload: { ids: selectedIds, wallet: targetWalletId },
+      payload: { ids: selected, wallet: targetWalletId },
     });
     toast.success(`${count} transaksi dipindahkan ke dompet "${targetWallet?.label || targetWalletId}".`);
     setSelectedIds([]);
@@ -132,106 +168,122 @@ const Transactions = () => {
     dispatch({ type: 'SET_FILTER', payload: { sortBy: e.target.value } });
   };
 
+  const balancePositive = summary.balance >= 0;
+
   return (
     <>
       <Header
-        title="Daftar Transaksi"
-        subtitle={`${filterDesc} · ${filteredTransactions.length} catatan transaksi ditemukan`}
+        title="Transaksi"
+        subtitle={`${filterDesc} · ${filteredTransactions.length} transaksi`}
       />
 
-      <div className="transactions-container">
-        {/* Filter Bar Component */}
+      <div className="transactions-page">
         <FilterBar showTypeFilter={true} showWalletFilter={true} />
 
-        {/* 3-Metric Summary Bento Cards */}
-        <div className="transactions-metrics-grid">
-          <div className="trans-metric-card">
-            <div className="trans-metric-card__header">
-              <span className="trans-metric-card__dot dot--income" />
-              <span className="trans-metric-card__label">Total Pemasukan</span>
-            </div>
-            <span className="trans-metric-card__value text-income">
+        {/* Ringkasan periode */}
+        <section className="trx-summary" aria-label="Ringkasan periode">
+          <div className="trx-summary__item">
+            <span className="trx-summary__label">
+              <span className="trx-summary__dot trx-summary__dot--income" aria-hidden="true" />
+              Pemasukan
+            </span>
+            <span className="trx-summary__value ui-amount text-income">
               {formatCurrency(summary.income)}
             </span>
           </div>
 
-          <div className="trans-metric-card">
-            <div className="trans-metric-card__header">
-              <span className="trans-metric-card__dot dot--expense" />
-              <span className="trans-metric-card__label">Total Pengeluaran</span>
-            </div>
-            <span className="trans-metric-card__value text-expense">
+          <div className="trx-summary__item">
+            <span className="trx-summary__label">
+              <span className="trx-summary__dot trx-summary__dot--expense" aria-hidden="true" />
+              Pengeluaran
+            </span>
+            <span className="trx-summary__value ui-amount text-expense">
               {formatCurrency(summary.expense)}
             </span>
           </div>
 
-          <div className="trans-metric-card">
-            <div className="trans-metric-card__header">
-              <span className={`trans-metric-card__dot ${summary.balance >= 0 ? 'dot--income' : 'dot--expense'}`} />
-              <span className="trans-metric-card__label">Selisih Periode</span>
-            </div>
-            <span className={`trans-metric-card__value ${summary.balance >= 0 ? 'text-income' : 'text-expense'}`}>
+          <div className="trx-summary__item trx-summary__item--balance">
+            <span className="trx-summary__label">
+              <span className={`trx-summary__dot ${balancePositive ? 'trx-summary__dot--neutral' : 'trx-summary__dot--expense'}`} aria-hidden="true" />
+              Selisih
+            </span>
+            <span className={`trx-summary__value ui-amount ${balancePositive ? '' : 'text-expense'}`}>
               {formatCurrency(summary.balance)}
             </span>
           </div>
-        </div>
+        </section>
 
-        {/* Mini Financial Insights Bar */}
+        {/* Insight singkat */}
         {filteredTransactions.length > 0 && (
-          <div className="trans-insights-bar">
+          <section className="trx-insights" aria-label="Insight">
             {largestExpense && (
-              <div className="trans-insight-item">
-                <span className="material-symbols-outlined trans-insight-icon text-expense">local_fire_department</span>
-                <div className="trans-insight-text">
-                  <span className="trans-insight-label">Pengeluaran Terbesar</span>
-                  <span className="trans-insight-val">
-                    {largestExpenseCategory?.label}: <strong>{formatCurrency(largestExpense.amount)}</strong>
+              <div className="trx-insight">
+                <span className="trx-insight__icon trx-insight__icon--expense" aria-hidden="true">
+                  <span className="material-symbols-outlined">arrow_upward</span>
+                </span>
+                <div className="trx-insight__text">
+                  <span className="trx-insight__label">Pengeluaran terbesar</span>
+                  <span className="trx-insight__value">
+                    <span className="ui-amount">{formatCurrency(largestExpense.amount)}</span>
+                    <span className="trx-insight__muted"> · {largestExpenseCategory?.label}</span>
                   </span>
                 </div>
               </div>
             )}
 
-            <div className="trans-insight-item">
-              <span className="material-symbols-outlined trans-insight-icon text-primary">calendar_today</span>
-              <div className="trans-insight-text">
-                <span className="trans-insight-label">Rata-rata Harian</span>
-                <span className="trans-insight-val">
-                  <strong>{formatCompact(dailyAverageExpense)}</strong> / hari
+            <div className="trx-insight">
+              <span className="trx-insight__icon" aria-hidden="true">
+                <span className="material-symbols-outlined">calendar_today</span>
+              </span>
+              <div className="trx-insight__text">
+                <span className="trx-insight__label">Rata-rata pengeluaran</span>
+                <span className="trx-insight__value">
+                  <span className="ui-amount">{formatCompact(dailyAverageExpense)}</span>
+                  <span className="trx-insight__muted"> / hari</span>
                 </span>
               </div>
             </div>
 
             {topCategory && (
-              <div className="trans-insight-item">
-                <span className="material-symbols-outlined trans-insight-icon" style={{ color: topCategory.color }}>
-                  category
+              <div className="trx-insight">
+                <span className="trx-insight__icon trx-insight__icon--emoji" style={{ '--cat-color': topCategory.color }} aria-hidden="true">
+                  {topCategory.icon}
                 </span>
-                <div className="trans-insight-text">
-                  <span className="trans-insight-label">Kategori Terbanyak</span>
-                  <span className="trans-insight-val">
-                    <strong>{topCategory.label}</strong> ({topCategoryEntry[1]}x)
+                <div className="trx-insight__text">
+                  <span className="trx-insight__label">Kategori tersering</span>
+                  <span className="trx-insight__value">
+                    {topCategory.label}
+                    <span className="trx-insight__muted"> · {topCategoryEntry[1]}x</span>
                   </span>
                 </div>
               </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* Action Controls & Transaction List Card */}
-        <div className="transactions-main-card">
-          <div className="transactions-main-card__header">
-            <div className="transactions-main-card__top-row">
-              <div className="transactions-main-card__title-group">
-                <h3 className="transactions-main-card__title">Riwayat Catatan</h3>
-                <span className="transactions-main-card__badge">
-                  {filteredTransactions.length} Transaksi
-                </span>
-              </div>
+        {/* Daftar transaksi */}
+        <section className="trx-list-card">
+          <div className="trx-list-card__toolbar">
+            <h2 className="ui-section-title">Riwayat</h2>
 
-              {/* Toggle Selection Mode Button */}
+            <div className="trx-list-card__controls">
+              <label className="sr-only" htmlFor="select-sort">Urutkan</label>
+              <select
+                id="select-sort"
+                className="ui-select trx-list-card__sort"
+                value={filter.sortBy || 'date-desc'}
+                onChange={handleSortChange}
+                title="Urutkan"
+              >
+                <option value="date-desc">Terbaru</option>
+                <option value="date-asc">Terlama</option>
+                <option value="amount-desc">Nominal terbesar</option>
+                <option value="amount-asc">Nominal terkecil</option>
+              </select>
+
               <button
                 type="button"
-                className={`trans-action-pill-btn ${isSelectionMode ? 'trans-action-pill-btn--active-select' : ''}`}
+                className={`ui-btn ui-btn--sm ${isSelectionMode ? 'ui-btn--tonal' : 'ui-btn--secondary'}`}
                 onClick={() => {
                   if (isSelectionMode) {
                     handleExitSelection();
@@ -239,123 +291,99 @@ const Transactions = () => {
                     setIsSelectionMode(true);
                   }
                 }}
-                title={isSelectionMode ? 'Batal Mode Pilih' : 'Pilih Banyak Transaksi'}
+                aria-pressed={isSelectionMode}
+                aria-label={isSelectionMode ? 'Selesai memilih' : 'Pilih beberapa transaksi'}
+                title={isSelectionMode ? 'Keluar dari mode pilih' : 'Pilih beberapa transaksi'}
               >
-                <span className="material-symbols-outlined text-sm">
-                  {isSelectionMode ? 'close' : 'checklist'}
-                </span>
+                <span className="material-symbols-outlined">{isSelectionMode ? 'close' : 'checklist'}</span>
                 <span>{isSelectionMode ? 'Selesai' : 'Pilih'}</span>
               </button>
-            </div>
 
-            <div className="transactions-main-card__controls-row">
-              {/* Sorting Dropdown */}
-              <div className="trans-sort-pill">
-                <span className="material-symbols-outlined trans-sort-icon">sort</span>
-                <select
-                  className="trans-sort-select"
-                  value={filter.sortBy || 'date-desc'}
-                  onChange={handleSortChange}
-                  aria-label="Urutkan Transaksi"
-                  title="Urutkan Transaksi"
-                >
-                  <option value="date-desc">Terbaru</option>
-                  <option value="date-asc">Terlama</option>
-                  <option value="amount-desc">Nominal Terbesar</option>
-                  <option value="amount-asc">Nominal Terkecil</option>
-                </select>
-              </div>
-
-              {/* Export PDF Button */}
               <button
                 type="button"
-                className="trans-action-pill-btn trans-action-pill-btn--pdf"
+                className="ui-btn ui-btn--secondary ui-btn--sm"
                 onClick={handleExportPDF}
-                title="Cetak dan Unduh Laporan PDF"
+                title="Unduh laporan PDF"
+                aria-label="Unduh laporan PDF"
                 id="btn-export-pdf"
               >
-                <FileText size={14} />
+                <span className="material-symbols-outlined">picture_as_pdf</span>
                 <span>PDF</span>
               </button>
 
-              {/* Export CSV Button */}
               <button
                 type="button"
-                className="trans-action-pill-btn trans-action-pill-btn--csv"
+                className="ui-btn ui-btn--secondary ui-btn--sm"
                 onClick={handleExportCSV}
-                title="Unduh Data CSV (Excel)"
+                title="Unduh data CSV (Excel)"
+                aria-label="Unduh data CSV"
                 id="btn-export-csv"
               >
-                <Download size={14} />
+                <span className="material-symbols-outlined">download</span>
                 <span>CSV</span>
               </button>
             </div>
           </div>
 
-          {/* Selection Subheader Bar */}
           {isSelectionMode && (
-            <div className="selection-subheader animate-fade-in">
-              <label className="selection-select-all-label">
+            <div className="trx-selection-bar animate-fade-in">
+              <label className="trx-selection-bar__all">
                 <input
                   type="checkbox"
                   className="transaction-checkbox"
-                  checked={selectedIds.length === filteredTransactions.length && filteredTransactions.length > 0}
+                  checked={allSelected}
                   onChange={handleSelectAll}
                 />
-                <span>Pilih Semua ({filteredTransactions.length})</span>
+                <span>Pilih semua</span>
               </label>
-
-              <span className="selection-counter-badge">
-                {selectedIds.length} Transaksi Terpilih
+              <span className="trx-selection-bar__count">
+                {selected.length} dari {filteredTransactions.length} dipilih
               </span>
             </div>
           )}
 
-          <div className="transactions-main-card__body">
+          <div className="trx-list-card__body">
             <TransactionList
               isSelectionMode={isSelectionMode}
-              selectedIds={selectedIds}
+              selectedIds={selected}
               onToggleSelect={handleToggleSelect}
               onDuplicate={handleDuplicate}
             />
           </div>
-        </div>
+        </section>
 
-        {/* Floating Bulk Actions Bar */}
-        {isSelectionMode && selectedIds.length > 0 && (
-          <div className="floating-bulk-bar animate-slide-up">
-            <div className="floating-bulk-bar__info">
-              <span className="floating-bulk-bar__count">{selectedIds.length}</span>
-              <span>transaksi dipilih</span>
-            </div>
+        {/* Aksi massal */}
+        {isSelectionMode && selected.length > 0 && (
+          <div className="trx-bulk-bar animate-slide-up" role="toolbar" aria-label="Aksi untuk transaksi terpilih">
+            <span className="trx-bulk-bar__count">{selected.length} dipilih</span>
 
-            <div className="floating-bulk-bar__actions">
+            <div className="trx-bulk-bar__actions">
               <button
                 type="button"
-                className="floating-bulk-btn floating-bulk-btn--wallet"
+                className="trx-bulk-bar__btn"
                 onClick={() => {
                   setTargetWalletId(wallets[0]?.id || 'cash');
                   setShowBulkWalletModal(true);
                 }}
               >
-                <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
-                <span>Pindah Dompet</span>
+                <span className="material-symbols-outlined">account_balance_wallet</span>
+                <span>Pindah dompet</span>
               </button>
 
               <button
                 type="button"
-                className="floating-bulk-btn floating-bulk-btn--delete"
+                className="trx-bulk-bar__btn trx-bulk-bar__btn--danger"
                 onClick={() => setShowBulkDeleteConfirm(true)}
               >
-                <span className="material-symbols-outlined text-sm">delete</span>
-                <span>Hapus ({selectedIds.length})</span>
+                <span className="material-symbols-outlined">delete</span>
+                <span>Hapus</span>
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Duplicate Modal */}
+      {/* Duplikat transaksi */}
       <TransactionModal
         isOpen={isDuplicateOpen}
         onClose={() => {
@@ -366,78 +394,75 @@ const Transactions = () => {
         isDuplicate={true}
       />
 
-      {/* Bulk Delete Confirmation Dialog */}
+      {/* Konfirmasi hapus massal */}
       {showBulkDeleteConfirm && (
-        <div className="modal-overlay modal-overlay--center animate-fade-in">
-          <div className="bulk-confirm-modal animate-scale-in">
-            <div className="bulk-confirm-modal__icon">
-              <span className="material-symbols-outlined">delete_sweep</span>
-            </div>
-            <h3 className="bulk-confirm-modal__title">
-              Hapus {selectedIds.length} Transaksi Sekaligus?
+        <div className="modal-overlay modal-overlay--center" role="alertdialog" aria-modal="true" aria-labelledby="bulk-delete-title">
+          <div className="trx-dialog">
+            <span className="trx-dialog__icon trx-dialog__icon--danger" aria-hidden="true">
+              <span className="material-symbols-outlined">delete</span>
+            </span>
+            <h3 className="trx-dialog__title" id="bulk-delete-title">
+              Hapus {selected.length} transaksi?
             </h3>
-            <p className="bulk-confirm-modal__desc">
-              Semua transaksi yang dipilih akan dihapus secara permanen dan saldo dompet terkait akan dihitung ulang secara otomatis.
+            <p className="trx-dialog__desc">
+              Saldo dompet akan dihitung ulang. Tindakan ini tidak bisa dibatalkan.
             </p>
-            <div className="bulk-confirm-modal__actions">
+            <div className="trx-dialog__actions">
               <button
                 type="button"
-                className="confirm-btn confirm-btn--cancel"
+                className="ui-btn ui-btn--secondary"
                 onClick={() => setShowBulkDeleteConfirm(false)}
               >
                 Batal
               </button>
               <button
                 type="button"
-                className="confirm-btn confirm-btn--delete"
+                className="ui-btn ui-btn--danger"
                 onClick={handleConfirmBulkDelete}
               >
-                Ya, Hapus Semua
+                Hapus
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Bulk Wallet Change Modal */}
+      {/* Pindah dompet massal */}
       {showBulkWalletModal && (
-        <div className="modal-overlay modal-overlay--center animate-fade-in">
-          <div className="bulk-confirm-modal animate-scale-in">
-            <div className="bulk-confirm-modal__icon bulk-confirm-modal__icon--wallet">
+        <div className="modal-overlay modal-overlay--center" role="dialog" aria-modal="true" aria-labelledby="bulk-wallet-title">
+          <div className="trx-dialog">
+            <span className="trx-dialog__icon" aria-hidden="true">
               <span className="material-symbols-outlined">account_balance_wallet</span>
-            </div>
-            <h3 className="bulk-confirm-modal__title">
-              Pindahkan {selectedIds.length} Transaksi
+            </span>
+            <h3 className="trx-dialog__title" id="bulk-wallet-title">
+              Pindahkan {selected.length} transaksi
             </h3>
-            <p className="bulk-confirm-modal__desc">
-              Pilih dompet tujuan untuk memindahkan seluruh transaksi yang dipilih:
-            </p>
 
-            <div className="bulk-wallet-select-wrapper">
-              <select
-                className="bulk-wallet-select"
-                value={targetWalletId}
-                onChange={(e) => setTargetWalletId(e.target.value)}
-              >
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <label className="ui-label trx-dialog__label" htmlFor="bulk-wallet-select">Dompet tujuan</label>
+            <select
+              id="bulk-wallet-select"
+              className="ui-select"
+              value={targetWalletId}
+              onChange={(e) => setTargetWalletId(e.target.value)}
+            >
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
 
-            <div className="bulk-confirm-modal__actions">
+            <div className="trx-dialog__actions">
               <button
                 type="button"
-                className="confirm-btn confirm-btn--cancel"
+                className="ui-btn ui-btn--secondary"
                 onClick={() => setShowBulkWalletModal(false)}
               >
                 Batal
               </button>
               <button
                 type="button"
-                className="confirm-btn confirm-btn--save"
+                className="ui-btn ui-btn--primary"
                 onClick={handleConfirmBulkWalletChange}
               >
                 Pindahkan

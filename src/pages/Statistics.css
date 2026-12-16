@@ -1,305 +1,354 @@
 .statistics-container {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
-  box-sizing: border-box;
 }
 
-/* ===== Annual Bento Cards ===== */
-.stats-bento-grid {
+/* ===== Ringkasan tahunan ===== */
+.stats-summary-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  width: 100%;
 }
 
-@media (min-width: 640px) {
-  .stats-bento-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-.stats-hero-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 4px 12px 0 rgba(15, 23, 42, 0.03);
-  padding: 20px;
+.stats-summary-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transition: all 0.2s ease;
-}
-
-.stats-hero-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px -2px rgba(16, 185, 129, 0.12), 0 2px 8px -1px rgba(0, 0, 0, 0.04);
-}
-
-.stats-hero-card__header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stats-hero-icon-box {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stats-hero-icon-box .material-symbols-outlined {
-  font-size: 20px;
-}
-
-.icon-box--income {
-  background: #ecfdf5;
-  color: #059669;
-}
-
-.icon-box--expense {
-  background: #fff1f2;
-  color: #f43f5e;
-}
-
-.icon-box--savings {
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-}
-
-.stats-hero-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.stats-hero-value {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  color: var(--color-on-surface);
-}
-
-.stats-hero-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-  font-size: 12px;
-  color: var(--color-on-surface-variant);
-}
-
-.stats-hero-footer strong {
-  color: var(--color-on-surface);
-}
-
-.savings-rate-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background: #ecfdf5;
-  color: #047857;
-  font-weight: 700;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-
-/* ===== Generic Stats Card ===== */
-.stats-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 4px 12px 0 rgba(15, 23, 42, 0.03);
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.stats-card__header {
-  display: flex;
-  align-items: center;
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
-  gap: 12px;
-}
-
-.stats-card__header--between {
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.stats-card__title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
-.stats-section-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: #ecfdf5;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  color: #059669;
+.stats-summary-card__head {
   display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stats-summary-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 20px;
 }
 
-.stats-card__title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-on-surface);
-  line-height: 1.2;
+.stats-summary-card__icon .material-symbols-outlined {
+  font-size: 18px;
 }
 
-.stats-card__desc {
-  font-size: 12px;
+.stats-summary-card__icon--income {
+  background: var(--color-income-bg);
+  color: var(--color-income);
+}
+
+.stats-summary-card__icon--expense {
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
+}
+
+.stats-summary-card__icon--savings {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.stats-summary-card__label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
   color: var(--color-on-surface-variant);
-  margin-top: 2px;
 }
 
-.stats-card__body {
-  padding: 22px;
+.stats-summary-card__value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-on-surface);
 }
 
-/* Chart Wrapper */
-.stats-chart-wrapper {
-  height: 280px;
-  width: 100%;
-  position: relative;
+.stats-summary-card__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
 }
 
-/* Breakdown Tab Toggle (Mobile) */
-.breakdown-tab-toggle {
+.stats-summary-card__meta strong {
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+
+.stats-summary-card__meta--rate {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.savings-rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 140px;
+}
+
+.savings-rate__track {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-full);
   background: var(--color-surface-container);
-  padding: 3px;
-  border-radius: 8px;
+  overflow: hidden;
 }
 
-@media (min-width: 900px) {
-  .breakdown-tab-toggle {
-    display: none;
-  }
+.savings-rate__fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  transition: width 0.5s ease;
 }
 
-.breakdown-tab-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
+/* ===== Kartu umum ===== */
+.stats-card {
+  padding: 20px 20px 24px;
+}
+
+.stats-card__header {
+  flex-wrap: wrap;
+}
+
+/* Legenda chart */
+.stats-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stats-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
   color: var(--color-on-surface-variant);
-  font-family: var(--font-family);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
 }
 
-.breakdown-tab-btn--active-expense {
-  background: #f43f5e;
-  color: #ffffff;
+.stats-legend__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.breakdown-tab-btn--active-income {
-  background: #10b981;
-  color: #ffffff;
+.stats-chart-wrapper {
+  position: relative;
+  width: 100%;
+  height: 280px;
 }
 
-/* Breakdown Dual Columns */
-.breakdown-grid-dual {
+/* ===== Distribusi kategori ===== */
+.breakdown-toggle {
+  display: none;
+}
+
+.breakdown-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
-}
-
-@media (min-width: 900px) {
-  .breakdown-grid-dual {
-    grid-template-columns: 1fr 1fr;
-    gap: 28px;
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
 }
 
 .breakdown-column {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  min-width: 0;
 }
 
-@media (max-width: 899px) {
-  .breakdown-column--hide-mobile {
-    display: none;
-  }
+.breakdown-column__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-border);
 }
+
+.breakdown-column__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot--expense { background: var(--color-expense); }
+.dot--income { background: var(--color-income); }
 
 .breakdown-column__title {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-base);
+  font-weight: 600;
   color: var(--color-on-surface);
-  margin-bottom: 4px;
 }
 
-/* Category Progress Bars */
-.cat-progress-item {
+.breakdown-column__total {
+  margin-left: auto;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.breakdown-empty {
+  padding: 32px 0;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.breakdown-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.breakdown-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.breakdown-row + .breakdown-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.breakdown-row__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  background: color-mix(in srgb, var(--cat-color) 14%, transparent);
+}
+
+.breakdown-row__body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.cat-progress-meta {
+.breakdown-row__top {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 12px;
 }
 
-.cat-progress-name {
+.breakdown-row__label {
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cat-progress-amount {
-  font-weight: 700;
-  color: var(--color-on-surface-variant);
+.breakdown-row__amount {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-surface);
+  white-space: nowrap;
 }
 
-.cat-progress-track {
-  height: 8px;
-  width: 100%;
+.breakdown-row__bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.breakdown-row__track {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-full);
   background: var(--color-surface-container);
-  border-radius: 9999px;
   overflow: hidden;
 }
 
-.cat-progress-fill {
+.breakdown-row__fill {
   height: 100%;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
+  background: var(--cat-color);
   transition: width 0.5s ease;
 }
 
-.cat-progress-fill--income {
-  background: #10b981;
+.breakdown-row__pct {
+  width: 44px;
+  text-align: right;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-on-surface-variant);
 }
 
-.cat-progress-fill--expense {
-  background: #f43f5e;
+/* ===== Responsif ===== */
+@media (max-width: 1024px) {
+  .breakdown-grid { gap: 28px; }
+}
+
+/* Layar menengah: 2 kolom, kartu tabungan selebar penuh */
+@media (min-width: 769px) and (max-width: 999px) {
+  .stats-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-summary-card:last-child { grid-column: 1 / -1; }
+  .stats-summary-card:last-child .savings-rate { max-width: 220px; }
+}
+
+@media (max-width: 899px) {
+  .breakdown-toggle { display: inline-flex; }
+  .breakdown-grid { grid-template-columns: 1fr; }
+  .breakdown-column--hide-mobile { display: none; }
+}
+
+@media (max-width: 768px) {
+  .statistics-container { gap: 16px; }
+
+  .stats-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .stats-summary-card__value { font-size: 22px; }
+
+  .stats-card { padding: 16px 16px 20px; }
+
+  .stats-chart-wrapper { height: 240px; }
+}
+
+@media (max-width: 420px) {
+  .stats-card__header--wrap .breakdown-toggle { width: 100%; }
+}
+
+/* Pilihan tahun */
+.stats-year {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -8px 0 20px;
+}
+
+.stats-year__label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+}
+
+.stats-year__select {
+  width: auto;
+  min-width: 108px;
+  height: 36px;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .stats-year {
+    margin: -4px 0 16px;
+  }
 }
