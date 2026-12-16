@@ -421,16 +421,36 @@
 @media (max-width: 768px) {
   .assistant {
     min-height: calc(100dvh - var(--mobile-topbar-height) - env(safe-area-inset-top, 0px) - var(--bottom-nav-total) - 40px);
+    /* tutup padding bawah halaman (24px): ruang chat diatur oleh padding thread */
+    margin-bottom: -24px;
   }
 
-  /* Kolom pesan menempel langsung di atas nav bar dan menyatu dengannya:
-     lebar penuh, latar sama dengan nav, dan menutup padding bawah halaman (24px) */
+  /* Ruang di bawah chat = tinggi kolom pesan (diukur di Assistant.jsx) + keyboard bila terbuka,
+     supaya pesan terakhir tidak tertutup */
+  .assistant__thread {
+    padding-bottom: calc(
+      var(--composer-h, 64px) + 16px + max(0px, var(--kb-offset, 0px) - var(--bottom-nav-total))
+    );
+  }
+
+  /* Kolom pesan menyatu dengan nav bar: posisi tetap (fixed) seperti nav bar sehingga tidak
+     bergetar saat chat digulir di iPhone (position: sticky bergetar di Safari iOS) */
   .assistant__composer-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
     bottom: var(--bottom-nav-total);
-    margin: 0 -16px -24px;
-    padding: 8px 12px;
-    background: var(--color-surface);
+    z-index: 49;
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    backdrop-filter: saturate(180%) blur(16px);
     border-top: 1px solid var(--color-border);
+  }
+
+  /* Keyboard terbuka: kolom pesan naik tepat di atas keyboard */
+  .assistant--keyboard .assistant__composer-wrap {
+    bottom: var(--kb-offset, 0px);
   }
 
   .ai-composer {

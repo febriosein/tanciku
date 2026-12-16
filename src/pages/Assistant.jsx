@@ -252,14 +252,48 @@ const Assistant = () => {
     const observer = new ResizeObserver(() => {
       if (stickRef.current) scrollToBottom('instant');
     });
+    // border-box: ikut terpicu saat padding bawah berubah (kolom pesan membesar / keyboard)
+    observer.observe(el, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, []);
+
+  // Di mobile kolom pesan berposisi tetap (menyatu dengan nav bar), jadi tingginya diukur
+  // untuk memberi ruang di bawah chat (lihat --composer-h di Assistant.css)
+  const composerRef = useRef(null);
+  const [composerH, setComposerH] = useState(64);
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setComposerH(Math.round(el.getBoundingClientRect().height)));
     observer.observe(el);
     return () => observer.disconnect();
+  }, []);
+
+  // Keyboard di HP: tinggi bagian layar yang tertutup keyboard, agar kolom pesan naik di atasnya
+  const [kbOffset, setKbOffset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const update = () => {
+      const covered = window.innerHeight - vv.height - vv.offsetTop;
+      setKbOffset(covered > 80 ? Math.round(covered) : 0);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
   }, []);
 
   const lastItem = items[items.length - 1];
 
   return (
-    <div className="assistant">
+    <div
+      className={`assistant ${kbOffset ? 'assistant--keyboard' : ''}`}
+      style={{ '--composer-h': `${composerH}px`, '--kb-offset': `${kbOffset}px` }}
+    >
       <header className="page-header assistant__header">
         <div className="page-header__titles">
           <h1 className="page-header__title">Asisten</h1>
@@ -364,7 +398,7 @@ const Assistant = () => {
         )}
       </div>
 
-      <div className="assistant__composer-wrap">
+      <div className="assistant__composer-wrap" ref={composerRef}>
         <Composer disabled={!ai.ready} busy={busy} onSend={send} onStop={stop} />
       </div>
     </div>
