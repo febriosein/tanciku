@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAssistant } from '../ai/assistant/assistantStore';
 import { useAiStatus } from '../hooks/useAiStatus';
@@ -198,7 +198,9 @@ const Assistant = () => {
   const ai = useAiStatus();
   const location = useLocation();
   const navigate = useNavigate();
-  const endRef = useRef(null);
+  const threadRef = useRef(null);
+  // true = tampilan "menempel" di dasar chat; false bila pengguna sedang membaca ke atas
+  const stickRef = useRef(true);
 
   // Kalimat yang diteruskan dari form transaksi (mis. hasil suara berisi beberapa transaksi)
   const forwarded = location.state?.prompt;
@@ -208,9 +210,51 @@ const Assistant = () => {
     send({ text: forwarded });
   }, [forwarded, ai.ready, navigate, location.pathname, send]);
 
+  // Gulir ke dasar HALAMAN (bukan ke akhir daftar pesan), supaya pesan terakhir berada
+  // tepat di atas kolom pesan & nav bar, tidak tertutup olehnya
+  const scrollToBottom = (behavior) => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
+  };
+
+  // Saat Asisten dibuka: langsung di paling bawah, tanpa animasi
+  // ('instant', bukan 'auto': html memakai scroll-behavior: smooth sehingga 'auto' tetap beranimasi)
+  useLayoutEffect(() => {
+    stickRef.current = true;
+    scrollToBottom('instant');
+    const frame = requestAnimationFrame(() => scrollToBottom('instant'));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Pesan baru / AI mulai atau selesai menjawab: ikut ke bawah
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    stickRef.current = true;
+    scrollToBottom('smooth');
   }, [items.length, busy]);
+
+  // Lacak apakah pengguna menggulir ke atas untuk membaca riwayat
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const distance = document.documentElement.scrollHeight - (y + window.innerHeight);
+      if (distance < 80) stickRef.current = true;
+      else if (y < lastY) stickRef.current = false; // hanya gulir ke atas oleh pengguna
+      lastY = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Tinggi chat berubah (foto dimuat, kartu aksi berubah, teks dirender): tetap di bawah
+  useEffect(() => {
+    const el = threadRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current) scrollToBottom('instant');
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const lastItem = items[items.length - 1];
 
@@ -237,7 +281,7 @@ const Assistant = () => {
         </div>
       )}
 
-      <div className="assistant__thread">
+      <div className="assistant__thread" ref={threadRef}>
         {items.length === 0 ? (
           <div className="assistant__intro">
             <div className="assistant__intro-icon">
@@ -318,7 +362,6 @@ const Assistant = () => {
             <span />
           </div>
         )}
-        <div ref={endRef} />
       </div>
 
       <div className="assistant__composer-wrap">
