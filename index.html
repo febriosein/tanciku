@@ -25,8 +25,8 @@
     <meta name="apple-mobile-web-app-title" content="Tanciku" />
 
     <!-- Android & Windows Theme Color -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f6f8" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d10" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f5f3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b100e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="application-name" content="Tanciku" />
 
@@ -45,7 +45,7 @@
           var t = localStorage.getItem('tanciku_theme');
           if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           document.documentElement.setAttribute('data-theme', t);
-          var color = t === 'dark' ? '#0b0d10' : '#f5f6f8';
+          var color = t === 'dark' ? '#0b100e' : '#f3f5f3';
           var metas = document.querySelectorAll('meta[name="theme-color"]');
           for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', color);
         } catch (e) {}

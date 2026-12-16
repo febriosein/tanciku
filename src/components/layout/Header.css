@@ -11,15 +11,15 @@
 }
 
 .page-header__title {
-  font-size: 26px;
+  font-size: var(--font-size-3xl);
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   color: var(--color-on-surface);
 }
 
 .page-header__subtitle {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: var(--font-size-base);
   color: var(--color-on-surface-variant);
 }
@@ -33,7 +33,7 @@
     margin-bottom: 16px;
   }
   .page-header__title {
-    font-size: 22px;
+    font-size: 24px;
   }
   .page-header__subtitle {
     font-size: var(--font-size-sm);

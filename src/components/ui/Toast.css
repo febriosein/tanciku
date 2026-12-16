@@ -32,8 +32,8 @@
   min-height: 48px;
   padding: 8px 8px 8px 14px;
   border-radius: 14px;
-  background: #18181b;
-  color: #fafafa;
+  background: #12201a;
+  color: #f6f9f7;
   box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.35);
   font-size: var(--font-size-sm);
   font-weight: 500;
@@ -41,7 +41,7 @@
 }
 
 [data-theme='dark'] .toast-item {
-  background: #2a2f37;
+  background: #25302b;
   box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
 }
 

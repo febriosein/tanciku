@@ -4,6 +4,20 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { useHideBalance, HIDDEN_AMOUNT } from '../../hooks/useHideBalance';
 import './TotalBalanceCard.css';
 
+// Hanya tampilan: "Rp" ditulis lebih kecil dari angkanya; teks yang terbaca tetap "Rp 720.000"
+const renderAmount = (text) => {
+  const match = /^(-?)Rp\s?(.*)$/u.exec(text);
+  if (!match) return text;
+  return (
+    <>
+      {match[1]}
+      <span className="balance-card__currency">Rp</span>
+      {' '}
+      {match[2]}
+    </>
+  );
+};
+
 const TotalBalanceCard = () => {
   const { totalBalance, wallets } = useTransactions();
   const [hideBalance, toggleHideBalance] = useHideBalance();
@@ -26,7 +40,7 @@ const TotalBalanceCard = () => {
       </div>
 
       <p className="balance-card__amount ui-amount">
-        {hideBalance ? HIDDEN_AMOUNT : formatCurrency(totalBalance)}
+        {renderAmount(hideBalance ? HIDDEN_AMOUNT : formatCurrency(totalBalance))}
       </p>
 
       <p className="balance-card__meta">{wallets.length} dompet</p>

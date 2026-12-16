@@ -15,8 +15,8 @@
   height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-full);
-  background: #18181b;
-  color: #fafafa;
+  background: #12201a;
+  color: #f6f9f7;
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -24,7 +24,7 @@
 }
 
 [data-theme='dark'] .offline-pill {
-  background: #2a2f37;
+  background: #25302b;
 }
 
 .offline-pill .material-symbols-outlined {

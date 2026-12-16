@@ -22,7 +22,7 @@ export const ThemeProvider = ({ children }) => {
     }
     document.documentElement.setAttribute('data-theme', theme);
     // Warna bilah browser/status ikut tema aplikasi (= --color-background), bukan tema sistem
-    const color = theme === 'dark' ? '#0b0d10' : '#f5f6f8';
+    const color = theme === 'dark' ? '#0b100e' : '#f3f5f3';
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', color));
   }, [theme]);
 

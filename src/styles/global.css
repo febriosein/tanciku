@@ -2,7 +2,8 @@
 
 /* =====================================================================
    TANCIKU DESIGN SYSTEM — "Clean Ledger"
-   Netral & bersih, emerald hanya sebagai aksen.
+   Netral & bersih, emerald hanya sebagai aksen. Netralnya abu-hijau (bukan abu-biru)
+   agar senada dengan emerald dan kartu saldo hijau tua.
    Semua halaman memakai token di bawah ini; jangan hardcode warna.
    ===================================================================== */
 :root {
@@ -13,35 +14,35 @@
   --color-primary-solid: #047857;        /* latar tombol utama */
   --color-primary-solid-hover: #065f46;
   --color-on-primary: #ffffff;
-  --color-primary-subtle: #ecfdf5;       /* latar tint (aktif, badge) */
-  --color-primary-subtle-strong: #d1fae5;
+  --color-primary-subtle: #e8f6ef;       /* latar tint (aktif, badge) */
+  --color-primary-subtle-strong: #cdeedd;
   --color-primary-container: #047857;    /* alias lama */
   --color-on-primary-container: #ecfdf5;
   --color-primary-dark: #065f46;
   --color-primary-light: #10b981;
 
   /* --- Permukaan --- */
-  --color-background: #f5f6f8;
-  --color-on-background: #0f172a;
+  --color-background: #f3f5f3;
+  --color-on-background: #12201a;
   --color-surface: #ffffff;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f8f9fb;
-  --color-surface-container: #f1f3f6;
-  --color-surface-container-high: #e7eaef;
-  --color-surface-container-highest: #d7dce3;
+  --color-surface-container-low: #f6f8f7;
+  --color-surface-container: #eef2f0;
+  --color-surface-container-high: #e3e9e6;
+  --color-surface-container-highest: #d3dbd7;
   --color-surface-raised: #ffffff;       /* modal, popover */
 
   /* --- Teks --- */
-  --color-on-surface: #0f172a;
-  --color-on-surface-variant: #64748b;
-  --color-on-surface-muted: #94a3b8;
+  --color-on-surface: #12201a;
+  --color-on-surface-variant: #5b6a63;
+  --color-on-surface-muted: #8d9a94;
 
   /* --- Garis --- */
-  --color-border: #e8ebf0;
-  --color-border-strong: #d9dee5;
+  --color-border: #e3e8e5;
+  --color-border-strong: #d2dad6;
   --color-border-focus: rgba(4, 120, 87, 0.22);
-  --color-outline: #94a3b8;
-  --color-outline-variant: #e2e8f0;
+  --color-outline: #8d9a94;
+  --color-outline-variant: #dde4e0;
 
   /* --- Semantik --- */
   --color-income: #047857;
@@ -53,7 +54,7 @@
   --color-info: #2563eb;
   --color-info-bg: #eff6ff;
 
-  --color-overlay: rgba(15, 23, 42, 0.45);
+  --color-overlay: rgba(12, 22, 18, 0.45);
 
   /* --- Alias lama (dipakai beberapa file) --- */
   --color-secondary: #0d9488;
@@ -69,7 +70,9 @@
   --color-text-secondary: var(--color-on-surface-variant);
   --color-text-muted: var(--color-on-surface-muted);
 
-  /* --- Tipografi --- */
+  /* --- Tipografi ---
+     Satu keluarga huruf (Plus Jakarta Sans). Skala: 12 · 13 · 14 · 15 · 16 · 18 · 22 · 28,
+     ditambah 40 khusus angka Total saldo. */
   --font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
@@ -79,6 +82,7 @@
   --font-size-xl: 18px;
   --font-size-2xl: 22px;
   --font-size-3xl: 28px;
+  --font-size-display: 40px;
 
   /* --- Layout --- */
   --sidebar-width: 248px;
@@ -108,10 +112,10 @@
   --radius-full: 9999px;
 
   /* --- Bayangan (tipis) --- */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 12px 32px -8px rgba(15, 23, 42, 0.14);
-  --shadow-xl: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
+  --shadow-sm: 0 1px 2px rgba(12, 22, 18, 0.04);
+  --shadow-md: 0 2px 8px rgba(12, 22, 18, 0.06);
+  --shadow-lg: 0 12px 32px -8px rgba(12, 22, 18, 0.14);
+  --shadow-xl: 0 24px 48px -12px rgba(12, 22, 18, 0.22);
   --card-shadow: var(--shadow-sm);
   --card-shadow-hover: var(--shadow-md);
   --glow-emerald: none;
@@ -137,25 +141,25 @@
   --color-primary-dark: #059669;
   --color-primary-light: #6ee7b7;
 
-  --color-background: #0b0d10;
-  --color-on-background: #f1f5f9;
-  --color-surface: #14171c;
-  --color-surface-container-lowest: #14171c;
-  --color-surface-container-low: #181b21;
-  --color-surface-container: #1e2229;
-  --color-surface-container-high: #272c34;
-  --color-surface-container-highest: #323843;
-  --color-surface-raised: #181b21;
+  --color-background: #0b100e;
+  --color-on-background: #ebf1ee;
+  --color-surface: #131a17;
+  --color-surface-container-lowest: #131a17;
+  --color-surface-container-low: #171f1b;
+  --color-surface-container: #1c2521;
+  --color-surface-container-high: #25302b;
+  --color-surface-container-highest: #303c36;
+  --color-surface-raised: #171f1b;
 
-  --color-on-surface: #eef1f5;
-  --color-on-surface-variant: #9aa3b2;
-  --color-on-surface-muted: #687284;
+  --color-on-surface: #ebf1ee;
+  --color-on-surface-variant: #9eaca5;
+  --color-on-surface-muted: #6e7d76;
 
-  --color-border: #22262d;
-  --color-border-strong: #2f343d;
+  --color-border: #1f2925;
+  --color-border-strong: #2b3631;
   --color-border-focus: rgba(52, 211, 153, 0.28);
-  --color-outline: #687284;
-  --color-outline-variant: #272c34;
+  --color-outline: #6e7d76;
+  --color-outline-variant: #25302b;
 
   --color-income: #34d399;
   --color-income-bg: rgba(52, 211, 153, 0.12);
@@ -487,11 +491,13 @@ textarea.ui-input { height: auto; min-height: 80px; padding: 10px 12px; resize: 
 }
 .ui-icon-tile .material-symbols-outlined { font-size: 20px; }
 
-/* --- Angka --- */
+/* --- Angka ---
+   Angka tabular: digit sama lebar, jadi nominal di daftar & kartu rata dan tidak "menari" saat berubah */
 .ui-amount,
 .tabular {
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.015em;
 }
 
 /* --- Pemisah --- */
@@ -581,6 +587,10 @@ textarea.ui-input { height: auto; min-height: 80px; padding: 10px 12px; resize: 
   .app-main {
     margin-left: 0 !important;
     width: 100%;
+    /* Bilah atas mobile berada di atas <main>: tanpa pengurangan ini halaman pendek tetap bisa
+       digulir 56px dan judul halaman (mis. Asisten) terpotong di bawah bilah atas */
+    min-height: calc(100vh - var(--mobile-topbar-height) - env(safe-area-inset-top, 0px));
+    min-height: calc(100dvh - var(--mobile-topbar-height) - env(safe-area-inset-top, 0px));
   }
   .app-content {
     padding: 16px 16px calc(var(--bottom-nav-total) + 24px);

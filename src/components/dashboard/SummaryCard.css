@@ -49,9 +49,10 @@
 }
 
 .stat-card__value {
-  font-size: 22px;
+  font-size: var(--font-size-2xl);
   font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--color-on-surface);
   overflow: hidden;
   text-overflow: ellipsis;

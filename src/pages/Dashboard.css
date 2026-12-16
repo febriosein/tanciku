@@ -213,9 +213,15 @@
     gap: 10px;
   }
 
-  /* Selisih membentang penuh di bawah pemasukan & pengeluaran */
+  /* Selisih membentang penuh di bawah pemasukan & pengeluaran, sebagai satu baris ringkas
+     (label kiri, nominal kanan) agar tidak menjadi kartu besar yang setengah kosong */
   .dashboard__stats > :last-child {
     grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
 
   /* Dompet bergeser horizontal di mobile */

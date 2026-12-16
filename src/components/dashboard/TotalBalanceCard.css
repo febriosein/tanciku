@@ -1,22 +1,40 @@
-/* Kartu saldo utama — satu-satunya permukaan berwarna di Beranda */
+/* Kartu saldo utama — satu-satunya permukaan berwarna di Beranda.
+   Pola garis halus di kanan meniru cetakan pengaman uang kertas (guilloche). */
 .balance-card {
   --bc-bg: #064e3b;
   --bc-fg: #ffffff;
   --bc-muted: rgba(255, 255, 255, 0.72);
   --bc-btn: rgba(255, 255, 255, 0.12);
   --bc-btn-hover: rgba(255, 255, 255, 0.2);
+  --bc-pattern-opacity: 0.16;
 
   position: relative;
-  padding: 24px 24px 22px;
+  isolation: isolate;
+  padding: 24px 28px 24px;
   border-radius: var(--radius-xl);
   background: var(--bc-bg);
   color: var(--bc-fg);
   overflow: hidden;
 }
 
+.balance-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='200' viewBox='0 0 480 200'%3E%3Cpath d='M-96 4q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-96 4q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-107 20q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-107 20q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-118 36q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-118 36q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-129 52q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-129 52q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-140 68q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-140 68q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-151 84q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-151 84q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-162 100q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-162 100q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-173 116q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-173 116q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-184 132q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-184 132q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-99 148q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-99 148q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-110 164q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-110 164q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-121 180q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-121 180q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-132 196q24 -26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0M-132 196q24 26 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0' fill='none' stroke='white' stroke-width='0.9'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-position: right -40px center;
+  opacity: var(--bc-pattern-opacity);
+  -webkit-mask-image: linear-gradient(to left, #000 10%, transparent 70%);
+  mask-image: linear-gradient(to left, #000 10%, transparent 70%);
+  pointer-events: none;
+}
+
 [data-theme='dark'] .balance-card {
-  --bc-bg: #0f2c24;
+  --bc-bg: #0f2c22;
   --bc-muted: rgba(236, 253, 245, 0.68);
+  --bc-pattern-opacity: 0.1;
   border: 1px solid rgba(52, 211, 153, 0.16);
 }
 
@@ -50,21 +68,33 @@
   background: var(--bc-btn-hover);
 }
 
+.balance-card__eye:focus-visible {
+  outline-color: var(--bc-fg);
+}
+
 .balance-card__eye .material-symbols-outlined {
   font-size: 18px;
 }
 
 .balance-card__amount {
-  margin-top: 6px;
-  font-size: 38px;
+  margin-top: 4px;
+  font-size: var(--font-size-display);
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   word-break: break-word;
 }
 
+/* "Rp" lebih kecil & redup: mata langsung ke angkanya */
+.balance-card__currency {
+  font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--bc-muted);
+}
+
 .balance-card__meta {
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: var(--font-size-sm);
   color: var(--bc-muted);
 }
@@ -74,6 +104,6 @@
     padding: 20px;
   }
   .balance-card__amount {
-    font-size: 30px;
+    font-size: 32px;
   }
 }

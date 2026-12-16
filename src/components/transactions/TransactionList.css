@@ -10,17 +10,19 @@
   flex-direction: column;
 }
 
+/* Padding kiri-kanan = padding baris transaksi, supaya tanggal sejajar ikon dan
+   subtotal harian sejajar nominal di bawahnya */
 .transaction-group__header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 4px 6px;
+  padding: 12px 8px 4px;
 }
 
 .transaction-group__date {
   font-size: var(--font-size-xs);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-on-surface-variant);
 }
 
@@ -39,6 +41,7 @@
 .day-subtotal {
   font-size: var(--font-size-xs);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .day-subtotal--income {
@@ -53,4 +56,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+@media (max-width: 768px) {
+  .transaction-group__header {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
 }

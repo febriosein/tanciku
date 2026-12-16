@@ -76,6 +76,8 @@ const LineChart = () => {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
+    // Sedikit ruang kiri: label sumbu Y ("Rp 500 Rb") tidak terpotong bila diukur sebelum font web selesai dimuat
+    layout: { padding: { left: 6 } },
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: { display: false },

@@ -350,7 +350,9 @@
   background: transparent;
   color: var(--color-on-surface);
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  /* Tinggi baris tetap (bukan 1.45): satu baris + padding = 40px pas, juga di layar sentuh (16px),
+     sehingga tidak muncul batang scrollbar kosong di samping tombol mic */
+  line-height: 22px;
 }
 
 .ai-composer__input:focus-visible { outline: none; }

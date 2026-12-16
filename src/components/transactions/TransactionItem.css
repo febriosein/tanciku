@@ -146,15 +146,26 @@
   flex-shrink: 0;
 }
 
-/* Desktop dengan mouse: aksi muncul saat baris di-hover/fokus */
+/* Desktop dengan mouse: aksi muncul saat baris di-hover/fokus, di KIRI nominal.
+   Saat tersembunyi aksi tidak memakan tempat, jadi nominal tetap rata kanan sejajar
+   dengan subtotal harian di atasnya. Tombol tetap bisa difokus keyboard (tidak display: none). */
 @media (hover: hover) and (min-width: 769px) {
+  .transaction-item__amount { order: 2; }
+
   .transaction-item__actions {
+    order: 1;
+    max-width: 0;
+    margin-right: -12px; /* tutup jarak (gap) baris selama tersembunyi */
+    overflow: hidden;
     opacity: 0;
     transition: opacity var(--transition-fast);
   }
 
   .transaction-item:hover .transaction-item__actions,
   .transaction-item:focus-within .transaction-item__actions {
+    max-width: 120px;
+    margin-right: 0;
+    overflow: visible;
     opacity: 1;
   }
 }
