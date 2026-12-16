@@ -1,9 +1,10 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import './MobileTopBar.css';
 
-const MobileTopBar = ({ onOpenSidebar }) => {
+// Bilah atas mobile: navigasi utama ada di nav bar bawah, jadi di sini hanya tema & Pengaturan
+const MobileTopBar = () => {
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -23,17 +24,13 @@ const MobileTopBar = ({ onOpenSidebar }) => {
             {theme === 'dark' ? 'light_mode' : 'dark_mode'}
           </span>
         </button>
-        <Link to="/settings" className="ui-icon-btn" aria-label="Pengaturan">
-          <span className="material-symbols-outlined">settings</span>
-        </Link>
-        <button
-          type="button"
-          className="ui-icon-btn"
-          onClick={onOpenSidebar}
-          aria-label="Buka menu"
+        <NavLink
+          to="/settings"
+          className={({ isActive }) => `ui-icon-btn ${isActive ? 'mobile-top-bar__link--active' : ''}`}
+          aria-label="Pengaturan"
         >
-          <span className="material-symbols-outlined">menu</span>
-        </button>
+          <span className="material-symbols-outlined">settings</span>
+        </NavLink>
       </div>
     </header>
   );

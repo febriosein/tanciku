@@ -29,7 +29,6 @@ const checkIsFirstTime = () => {
 };
 
 const AppContent = () => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isFirstTime, setIsFirstTime] = useState(checkIsFirstTime);
 
   // Layar onboarding untuk pengguna baru
@@ -54,12 +53,10 @@ const AppContent = () => {
             <AssistantProvider>
             <div className="app-shell">
               <OfflineBanner />
-              <MobileTopBar onOpenSidebar={() => setMobileMenuOpen(true)} />
+              <MobileTopBar />
               
-              <Sidebar 
-                isOpen={mobileMenuOpen} 
-                onClose={() => setMobileMenuOpen(false)} 
-              />
+              {/* Sidebar hanya untuk desktop; di mobile navigasi ada di nav bar bawah */}
+              <Sidebar />
 
               <main className="app-main">
                 <div className="app-content">
