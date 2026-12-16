@@ -46,6 +46,7 @@ const AiQuickFill = ({ wallets, onFill, onMultiple }) => {
     e.target.value = '';
     if (!file || !ensureReady()) return;
     setNotice(null);
+    speech.clearError(); // galat suara lama tidak muncul lagi saat struk sedang dibaca
     run('scan', async (signal) => {
       const { draft, merchant, confidence } = await scanReceipt(file, { wallets, signal });
       onFill(draft);
@@ -92,6 +93,7 @@ const AiQuickFill = ({ wallets, onFill, onMultiple }) => {
     }
     if (!ensureReady()) return;
     setNotice(null);
+    speech.clearError();
     speech.start();
   };
 

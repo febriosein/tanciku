@@ -167,6 +167,8 @@ const Settings = () => {
     localStorage.removeItem('tanciku_transactions');
     localStorage.removeItem('tanciku_wallets');
     localStorage.removeItem('tanciku_filter');
+    // Riwayat chat AI berisi nominal, catatan & foto struk — ikut dihapus
+    localStorage.removeItem('tanciku_ai_chat');
     // Set profil dengan nama kosong → memicu onboarding saat reload
     localStorage.setItem('tanciku_profile', JSON.stringify({ name: '', currency: 'IDR' }));
 
@@ -408,7 +410,7 @@ const Settings = () => {
                 </div>
                 <div className="settings-row__text">
                   <span className="settings-row__label">Hapus semua data</span>
-                  <span className="settings-row__hint">Transaksi, dompet, dan profil di perangkat ini</span>
+                  <span className="settings-row__hint">Transaksi, dompet, profil, dan chat AI di perangkat ini</span>
                 </div>
                 <button
                   type="button"

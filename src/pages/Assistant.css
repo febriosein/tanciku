@@ -176,6 +176,19 @@
 
 .ai-event .material-symbols-outlined { font-size: 15px; }
 
+/* Catatan "Dihentikan" + tautan Coba lagi */
+.ai-event__action {
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ai-event__action:hover { text-decoration: underline; }
+
 .ai-error {
   align-self: flex-start;
   display: flex;

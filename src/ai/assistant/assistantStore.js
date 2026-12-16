@@ -21,27 +21,37 @@ export const toolMessage = (toolCallId, result) => ({
   content: JSON.stringify(result),
 });
 
+export const SENT_PHOTO_NOTE = '[Foto struk terlampir dan sudah dibaca sebelumnya]';
+// Foto yang belum sempat diproses AI (mis. gagal/dihentikan lalu aplikasi ditutup) tidak disimpan
+export const UNSENT_PHOTO_NOTE = '[Foto struk tidak sempat terkirim ke AI — minta pengguna mengirim ulang fotonya]';
+
 // Foto hanya dikirim sekali; di riwayat diganti catatan teks agar ringan & hemat token
-export const stripImages = (api) =>
+export const stripImages = (api, note = SENT_PHOTO_NOTE) =>
   api.map((m) => {
     if (m.role !== 'user' || !Array.isArray(m.content)) return m;
     const text = m.content.filter((p) => p.type === 'text').map((p) => p.text).join('\n');
     const hadImage = m.content.some((p) => p.type === 'image_url');
-    return { role: 'user', content: hadImage ? `${text}\n[Foto struk terlampir dan sudah dibaca sebelumnya]` : text };
+    return { role: 'user', content: hadImage ? `${text}\n${note}` : text };
   });
 
-// Pastikan setiap tool_call punya hasil, supaya riwayat selalu valid untuk API
+// Pastikan riwayat selalu valid untuk API: setiap tool_call punya tepat satu hasil, dan tidak ada
+// hasil tool "yatim" (tanpa tool_call di pesan asisten tepat sebelumnya) atau ganda
 export const repairApi = (api) => {
   const out = [];
   for (let i = 0; i < api.length; i += 1) {
     const m = api[i];
+    if (m.role === 'tool') continue; // yatim: tidak didahului pesan asisten dengan tool_calls
     out.push(m);
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+      const ids = new Set(m.tool_calls.map((tc) => tc.id));
       const answered = new Set();
       let j = i + 1;
       while (j < api.length && api[j].role === 'tool') {
-        answered.add(api[j].tool_call_id);
-        out.push(api[j]);
+        const id = api[j].tool_call_id;
+        if (ids.has(id) && !answered.has(id)) {
+          answered.add(id);
+          out.push(api[j]);
+        }
         j += 1;
       }
       m.tool_calls.forEach((tc) => {
@@ -53,12 +63,19 @@ export const repairApi = (api) => {
   return out;
 };
 
-// Potong riwayat lama di batas pesan pengguna
+// Potong riwayat lama di batas pesan pengguna. Bila jendela terakhir tidak memuat pesan
+// pengguna sama sekali (rantai tool yang panjang), potong di pesan pengguna terakhir
+// sebelumnya — riwayat tidak pernah dikosongkan.
 export const trimApi = (api) => {
   if (api.length <= MAX_API_MESSAGES) return api;
-  let start = api.length - MAX_API_MESSAGES;
-  while (start < api.length && api[start].role !== 'user') start += 1;
-  return api.slice(start);
+  const start = api.length - MAX_API_MESSAGES;
+  for (let i = start; i < api.length; i += 1) {
+    if (api[i].role === 'user') return api.slice(i);
+  }
+  for (let i = start - 1; i >= 0; i -= 1) {
+    if (api[i].role === 'user') return api.slice(i);
+  }
+  return api;
 };
 
 export const loadChat = () => {
@@ -73,7 +90,7 @@ export const loadChat = () => {
 };
 
 export const saveChat = (items, api) => {
-  const data = { v: 1, items: items.slice(-MAX_ITEMS), api: trimApi(stripImages(api)) };
+  const data = { v: 1, items: items.slice(-MAX_ITEMS), api: trimApi(stripImages(api, UNSENT_PHOTO_NOTE)) };
   try {
     localStorage.setItem(AI_CHAT_STORAGE, JSON.stringify(data));
   } catch {

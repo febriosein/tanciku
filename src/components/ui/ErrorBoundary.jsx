@@ -41,6 +41,7 @@ class ErrorBoundary extends React.Component {
   handleReset = () => {
     DATA_KEYS.forEach((key) => localStorage.removeItem(key));
     localStorage.removeItem('tanciku_filter');
+    localStorage.removeItem('tanciku_ai_chat'); // riwayat chat AI ikut dihapus
     window.location.reload();
   };
 

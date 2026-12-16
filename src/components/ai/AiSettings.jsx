@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { useAiStatus } from '../../hooks/useAiStatus';
 import { useAssistant } from '../../ai/assistant/assistantStore';
-import { chatCompletion, getStoredKey, setStoredKey } from '../../ai/client';
+import { AI_UNAVAILABLE_TEXT } from '../../hooks/useAiStatus';
+import { chatCompletion, getStoredKey, setStoredKey, normalizeKey, isValidKey } from '../../ai/client';
 import './AiSettings.css';
 
 const maskKey = (key) => (key.length <= 8 ? '••••••' : `••••••••${key.slice(-4)}`);
@@ -30,9 +31,13 @@ const AiSettings = () => {
 
   const saveKey = (e) => {
     e.preventDefault();
-    const key = keyInput.trim();
+    const key = normalizeKey(keyInput);
     if (key.length < 8) {
       toast.error('API key terlalu pendek');
+      return;
+    }
+    if (!isValidKey(key)) {
+      toast.error('API key berisi karakter yang tidak valid. Salin ulang dari dasbor Deploy.');
       return;
     }
     setStoredKey(key);
@@ -49,7 +54,16 @@ const AiSettings = () => {
   const testConnection = async () => {
     setTesting(true);
     try {
-      await ai.refresh();
+      // Cek ulang layanan dulu (mis. tadi gagal karena sinyal hilang)
+      const s = await ai.refresh();
+      if (!s.proxy) {
+        toast.error(AI_UNAVAILABLE_TEXT.no_proxy);
+        return;
+      }
+      if (!s.serverKey && !getStoredKey()) {
+        toast.error(AI_UNAVAILABLE_TEXT.no_key);
+        return;
+      }
       await chatCompletion({
         messages: [{ role: 'user', content: 'Balas hanya dengan kata: ok' }],
         reasoningEffort: 'none',
@@ -82,7 +96,7 @@ const AiSettings = () => {
             type="button"
             className="ui-btn ui-btn--secondary ui-btn--sm"
             onClick={testConnection}
-            disabled={testing || !ai.ready}
+            disabled={testing || ai.reason === 'offline' || ai.reason === 'loading'}
           >
             {testing ? 'Mengetes…' : 'Tes koneksi'}
           </button>

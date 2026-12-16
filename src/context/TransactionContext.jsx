@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useReducer, useEffect, useRef, useState } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { parseISODate, daysAgoISO, todayISO } from '../utils/formatDate';
 import { DEFAULT_WALLETS, getFallbackWallet } from '../utils/wallets';
@@ -266,7 +266,7 @@ export const TransactionProvider = ({ children }) => {
   const [savedFilter, setSavedFilter] = useLocalStorage('tanciku_filter', null);
 
   // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash
-  const [state, dispatch] = useReducer(reducerWithWalletGuard, null, () => {
+  const [state, reactDispatch] = useReducer(reducerWithWalletGuard, null, () => {
     const transactions = normalizeTransactions(savedTransactions).items;
     return {
       ...initialState,
@@ -276,6 +276,17 @@ export const TransactionProvider = ({ children }) => {
       filter: restoreFilter(savedFilter),
     };
   });
+
+  // Salinan state terbaru yang langsung diperbarui saat dispatch, sebelum React merender ulang.
+  // Dipakai saat beberapa perubahan dijalankan berturut-turut dalam satu klik (mis. kartu asisten
+  // berisi beberapa aksi, atau tombol Urungkan) supaya tiap langkah membaca data yang sudah terkini.
+  const latestRef = useRef(state);
+  latestRef.current = state;
+  const dispatch = useCallback((action) => {
+    latestRef.current = reducerWithWalletGuard(latestRef.current, action);
+    reactDispatch(action);
+  }, []);
+  const getLatestState = useCallback(() => latestRef.current, []);
 
   // Pantau pergantian tanggal selama aplikasi terbuka (tengah malam, ganti bulan/tahun)
   const [today, setToday] = useState(todayISO);
@@ -299,7 +310,7 @@ export const TransactionProvider = ({ children }) => {
       dispatch({ type: 'ROLL_PERIOD', payload: { prevToday: prevTodayRef.current, today } });
       prevTodayRef.current = today;
     }
-  }, [today]);
+  }, [today, dispatch]);
 
   // Sinkron dengan tab/jendela lain yang membuka Tanciku bersamaan
   useEffect(() => {
@@ -315,7 +326,7 @@ export const TransactionProvider = ({ children }) => {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [dispatch]);
 
   // Sync to localStorage
   useEffect(() => {
@@ -438,6 +449,7 @@ export const TransactionProvider = ({ children }) => {
     today,
     summary: { income, expense, balance },
     dispatch,
+    getLatestState,
   };
 
   return (

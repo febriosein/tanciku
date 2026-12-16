@@ -25,8 +25,8 @@ export const useSpeechRecognition = ({ lang = 'id-ID', onFinal } = {}) => {
   const [interim, setInterim] = useState('');
   const [error, setError] = useState(null);
   const recognitionRef = useRef(null);
-  const finalTextRef = useRef('');
   const onFinalRef = useRef(onFinal);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     onFinalRef.current = onFinal;
@@ -42,14 +42,23 @@ export const useSpeechRecognition = ({ lang = 'id-ID', onFinal } = {}) => {
       setError('Browser ini tidak mendukung input suara. Coba Chrome atau Safari terbaru.');
       return;
     }
-    recognitionRef.current?.abort();
+    // Ketukan kedua sebelum mikrofon benar-benar aktif (mis. saat izin mikrofon muncul)
+    // diabaikan, supaya tidak ada dua perekam sekaligus yang tidak bisa dihentikan.
+    // Perekam lama yang macet (tidak pernah mulai/berakhir) dibuang setelah beberapa detik.
+    if (recognitionRef.current) {
+      if (Date.now() - recognitionRef.current.startedAt < 5000) return;
+      recognitionRef.current.cancel();
+      recognitionRef.current = null;
+    }
 
     const recognition = new Recognition();
     recognition.lang = lang;
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
-    finalTextRef.current = '';
+    let finalText = '';
+    let lastHeard = '';
+    let cancelled = false; // dibatalkan (tutup layar / abort): teks tidak diproses
 
     recognition.onstart = () => {
       setListening(true);
@@ -57,37 +66,55 @@ export const useSpeechRecognition = ({ lang = 'id-ID', onFinal } = {}) => {
       setInterim('');
     };
     recognition.onresult = (event) => {
-      let finalText = '';
+      let finals = '';
       let interimText = '';
       for (let i = 0; i < event.results.length; i += 1) {
         const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalText += transcript;
+        if (event.results[i].isFinal) finals += transcript;
         else interimText += transcript;
       }
-      finalTextRef.current = finalText;
-      setInterim((finalText + ' ' + interimText).trim());
+      finalText = finals;
+      lastHeard = `${finals} ${interimText}`.trim();
+      setInterim(lastHeard);
     };
     recognition.onerror = (event) => {
+      if (event.error === 'aborted') cancelled = true;
       const message = ERROR_TEXT[event.error];
       if (message !== null) setError(message || 'Input suara gagal. Coba lagi.');
     };
     recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (!mountedRef.current || cancelled) return;
       setListening(false);
-      const text = finalTextRef.current.trim();
       setInterim('');
-      recognitionRef.current = null;
+      // Sebagian browser berhenti tanpa hasil "final": pakai teks terakhir yang sudah tampil
+      const text = (finalText || lastHeard).trim();
       if (text) onFinalRef.current?.(text);
     };
+    recognition.cancel = () => {
+      cancelled = true;
+      recognition.abort();
+    };
 
+    recognition.startedAt = Date.now();
     recognitionRef.current = recognition;
     try {
       recognition.start();
     } catch {
+      recognitionRef.current = null;
       setError('Input suara gagal dimulai. Coba lagi.');
     }
   }, [lang]);
 
-  useEffect(() => () => recognitionRef.current?.abort(), []);
+  // Keluar dari layar: hentikan perekaman tanpa memproses atau mengirim teksnya
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      recognitionRef.current?.cancel();
+      recognitionRef.current = null;
+    };
+  }, []);
 
   return {
     supported: isSpeechSupported(),

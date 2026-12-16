@@ -5,13 +5,17 @@ import { getCategoryById } from '../../utils/categories';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatMonthLabel, parseISODate, todayISO } from '../../utils/formatDate';
 import { getFallbackWallet } from '../../utils/wallets';
-import { toDraft, MAX_AI_AMOUNT } from '../drafts';
-import { ALL_CATEGORY_IDS } from '../appContext';
+import { toAmount } from '../../utils/sanitize';
+import { toDraft, MAX_AI_AMOUNT, MAX_NOTE, parseLooseDate, resolveCategory, resolveWallet } from '../drafts';
+import { ALL_CATEGORY_IDS, EXPENSE_CATEGORY_IDS, INCOME_CATEGORY_IDS, defaultWalletId } from '../appContext';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isISO = (v) => typeof v === 'string' && ISO.test(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const fail = (error) => ({ ok: false, error });
+const present = (v) => v !== undefined && v !== null && v !== '';
+// Nilai field transaksi seperti yang dipakai aplikasi (transaksi tanpa dompet = 'cash')
+const fieldOf = (t, key) => (key === 'wallet' ? t.wallet || 'cash' : key === 'note' ? t.note || '' : t[key]);
 
 const newId = (prefix) => `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -83,12 +87,16 @@ const PERIOD_LABEL = {
 /**
  * @param {object} api
  * @param {() => {transactions: object[], wallets: object[]}} api.getState - data terbaru
+ * @param {() => {transactions: object[], wallets: object[]}} [api.getLatest] - data terkini tanpa menunggu render
  * @param {Function} api.dispatch
  * @param {(path: string) => void} api.navigate
  * @param {(theme: 'light'|'dark') => void} api.setTheme
  * @param {(hidden: boolean) => void} api.setHideBalance
  */
 export const createExecutor = (api) => {
+  // Data terkini (termasuk perubahan yang baru saja di-dispatch dalam klik yang sama)
+  const latest = () => (api.getLatest ? api.getLatest() : api.getState());
+
   // ======================= READ & APP: langsung dijalankan =======================
   const run = (name, args = {}) => {
     const { transactions, wallets } = api.getState();
@@ -222,6 +230,9 @@ export const createExecutor = (api) => {
   };
 
   // ======================= WRITE: disiapkan, menunggu persetujuan =======================
+  // Kartu bisa disetujui beberapa saat kemudian, dan pengguna bisa mengubah data di sela-selanya.
+  // Karena itu apply() & undo() selalu membaca data TERBARU dan hanya menyentuh field yang
+  // memang diubah AI — perubahan pengguna di antaranya tidak tertimpa.
   const prepare = (name, args = {}) => {
     const { transactions, wallets } = api.getState();
 
@@ -230,20 +241,35 @@ export const createExecutor = (api) => {
         const list = Array.isArray(args.transactions) ? args.transactions : [];
         if (!list.length) return fail('Tidak ada transaksi untuk ditambahkan.');
         if (list.length > 50) return fail('Maksimal 50 transaksi sekaligus.');
-        const drafts = list.map((t) => toDraft(t, { wallets }));
-        const invalid = drafts.filter((d) => !d).length;
-        if (invalid) return fail(`${invalid} transaksi tidak valid (periksa nominal dan tanggal).`);
+        const drafts = [];
+        for (const t of list) {
+          const draft = toDraft(t, { wallets });
+          if (!draft) return fail('Ada transaksi yang tidak valid (periksa nominal dan jenisnya).');
+          if (present(t?.wallet) && !resolveWallet(t.wallet, wallets)) {
+            return fail(`Dompet “${t.wallet}” tidak ditemukan. Pakai id dari get_wallets.`);
+          }
+          if (present(t?.category) && !resolveCategory(t.category, draft.type)) {
+            return fail(`Kategori “${t.category}” tidak dikenal untuk ${typeLabel(draft.type).toLowerCase()}.`);
+          }
+          drafts.push(draft);
+        }
         return {
           ok: true,
           title: drafts.length > 1 ? `Tambah ${drafts.length} transaksi` : 'Tambah transaksi',
           icon: 'add_circle',
           lines: drafts.map((d) => describeTx(d, wallets)),
           apply: () => {
-            const ids = drafts.map(() => newId('ai_'));
-            drafts.forEach((d, i) => api.dispatch({ type: 'ADD_TRANSACTION', payload: { ...d, id: ids[i] } }));
+            const now = latest();
+            // Dompet tujuan dihapus sebelum kartu disetujui → pakai dompet utama
+            const final = drafts.map((d) => ({
+              ...d,
+              id: newId('ai_'),
+              wallet: now.wallets.some((w) => w.id === d.wallet) ? d.wallet : defaultWalletId(now.wallets),
+            }));
+            final.forEach((t) => api.dispatch({ type: 'ADD_TRANSACTION', payload: t }));
             return {
-              result: { ok: true, added: drafts.map((d, i) => ({ id: ids[i], ...d })) },
-              undo: () => api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: ids }),
+              result: { ok: true, added: final },
+              undo: () => api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: final.map((t) => t.id) }),
             };
           },
         };
@@ -252,26 +278,63 @@ export const createExecutor = (api) => {
       case 'update_transactions': {
         const updates = Array.isArray(args.updates) ? args.updates : [];
         if (!updates.length) return fail('Tidak ada perubahan.');
+        const today = todayISO();
         const plans = [];
         for (const u of updates) {
           const prev = transactions.find((t) => t.id === String(u?.id));
           if (!prev) return fail(`Transaksi id ${u?.id} tidak ditemukan. Cari dulu dengan list_transactions.`);
-          const merged = { ...prev, wallet: prev.wallet || 'cash' };
-          ['type', 'amount', 'category', 'wallet', 'date', 'note'].forEach((k) => {
-            if (u[k] !== undefined && u[k] !== null) merged[k] = u[k];
-          });
-          if (u.type && u.type !== prev.type && !u.category) merged.category = undefined;
-          const draft = toDraft(merged, { wallets });
-          if (!draft) return fail(`Perubahan untuk ${txName(prev)} tidak valid.`);
-          const next = { ...prev, ...draft };
+          const patch = {};
+
+          if (present(u.type)) {
+            const type = String(u.type).trim().toLowerCase();
+            if (type !== 'income' && type !== 'expense') return fail(`Jenis “${u.type}” tidak dikenal (pakai income/expense).`);
+            if (type !== prev.type) patch.type = type;
+          }
+          const type = patch.type || prev.type;
+
+          if (present(u.amount)) {
+            const amount = toAmount(u.amount);
+            if (!(amount > 0) || amount > MAX_AI_AMOUNT) return fail(`Nominal “${u.amount}” tidak valid.`);
+            if (amount !== prev.amount) patch.amount = amount;
+          }
+
+          if (present(u.category)) {
+            const category = resolveCategory(u.category, type);
+            if (!category) return fail(`Kategori “${u.category}” tidak dikenal untuk ${typeLabel(type).toLowerCase()}.`);
+            if (category !== prev.category) patch.category = category;
+          } else if (patch.type) {
+            // Jenis berubah tanpa kategori baru: kategori lama tidak cocok lagi
+            const allowed = type === 'income' ? INCOME_CATEGORY_IDS : EXPENSE_CATEGORY_IDS;
+            if (!allowed.includes(prev.category)) patch.category = type === 'income' ? 'other_income' : 'other_expense';
+          }
+
+          if (present(u.wallet)) {
+            const wallet = resolveWallet(u.wallet, wallets);
+            if (!wallet) return fail(`Dompet “${u.wallet}” tidak ditemukan. Pakai id dari get_wallets.`);
+            if (wallet !== (prev.wallet || 'cash')) patch.wallet = wallet;
+          }
+
+          if (present(u.date)) {
+            const date = parseLooseDate(u.date);
+            if (!date) return fail(`Tanggal “${u.date}” tidak valid (pakai YYYY-MM-DD).`);
+            if (date > today) return fail('Tanggal transaksi tidak boleh di masa depan.');
+            if (date !== prev.date) patch.date = date;
+          }
+
+          if (u.note !== undefined && u.note !== null) {
+            const note = String(u.note).slice(0, MAX_NOTE);
+            if (note !== (prev.note || '')) patch.note = note;
+          }
+
+          const next = { ...prev, ...patch };
           const changes = [];
-          if (next.type !== prev.type) changes.push(`jenis ${typeLabel(prev.type)} → ${typeLabel(next.type)}`);
-          if (next.amount !== prev.amount) changes.push(`nominal ${formatCurrency(prev.amount)} → ${formatCurrency(next.amount)}`);
-          if (next.category !== prev.category) changes.push(`kategori ${getCategoryById(prev.category).label} → ${getCategoryById(next.category).label}`);
-          if ((next.wallet || 'cash') !== (prev.wallet || 'cash')) changes.push(`dompet ${walletLabel(wallets, prev.wallet)} → ${walletLabel(wallets, next.wallet)}`);
-          if (next.date !== prev.date) changes.push(`tanggal ${shortDate(prev.date)} → ${shortDate(next.date)}`);
-          if ((next.note || '') !== (prev.note || '')) changes.push(`catatan “${prev.note || '-'}” → “${next.note || '-'}”`);
-          if (changes.length) plans.push({ prev, next, changes });
+          if ('type' in patch) changes.push(`jenis ${typeLabel(prev.type)} → ${typeLabel(next.type)}`);
+          if ('amount' in patch) changes.push(`nominal ${formatCurrency(prev.amount)} → ${formatCurrency(next.amount)}`);
+          if ('category' in patch) changes.push(`kategori ${getCategoryById(prev.category).label} → ${getCategoryById(next.category).label}`);
+          if ('wallet' in patch) changes.push(`dompet ${walletLabel(wallets, prev.wallet)} → ${walletLabel(wallets, next.wallet)}`);
+          if ('date' in patch) changes.push(`tanggal ${shortDate(prev.date)} → ${shortDate(next.date)}`);
+          if ('note' in patch) changes.push(`catatan “${prev.note || '-'}” → “${next.note || '-'}”`);
+          if (changes.length) plans.push({ id: prev.id, prev, patch, changes });
         }
         if (!plans.length) return fail('Tidak ada yang berubah dari data saat ini.');
         return {
@@ -280,10 +343,46 @@ export const createExecutor = (api) => {
           icon: 'edit',
           lines: plans.map((p) => `${txName(p.prev)} (${shortDate(p.prev.date)}): ${p.changes.join(', ')}`),
           apply: () => {
-            plans.forEach((p) => api.dispatch({ type: 'UPDATE_TRANSACTION', payload: p.next }));
+            const now = latest();
+            const applied = [];
+            const missing = [];
+            plans.forEach((p) => {
+              const cur = now.transactions.find((t) => t.id === p.id);
+              if (!cur) {
+                missing.push(p.id);
+                return;
+              }
+              const patch = { ...p.patch };
+              if (patch.wallet && !now.wallets.some((w) => w.id === patch.wallet)) delete patch.wallet;
+              if (!Object.keys(patch).length) return;
+              const before = {};
+              Object.keys(patch).forEach((k) => {
+                before[k] = fieldOf(cur, k);
+              });
+              api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: p.id, ...patch } });
+              applied.push({ id: p.id, patch, before, after: { ...cur, ...patch } });
+            });
+            if (!applied.length) throw new Error('Transaksi yang mau diubah sudah tidak ada.');
             return {
-              result: { ok: true, updated: plans.map((p) => publicTx(p.next, wallets)) },
-              undo: () => plans.forEach((p) => api.dispatch({ type: 'UPDATE_TRANSACTION', payload: p.prev })),
+              result: {
+                ok: true,
+                updated: applied.map((a) => publicTx(a.after, now.wallets)),
+                ...(missing.length ? { not_found: missing } : {}),
+              },
+              undo: () => {
+                const fresh = latest();
+                applied.forEach((a) => {
+                  const cur = fresh.transactions.find((t) => t.id === a.id);
+                  if (!cur) return;
+                  const restore = {};
+                  Object.keys(a.patch).forEach((k) => {
+                    if (fieldOf(cur, k) !== a.patch[k]) return; // sudah diubah lagi oleh pengguna: biarkan
+                    if (k === 'wallet' && !fresh.wallets.some((w) => w.id === a.before.wallet)) return;
+                    restore[k] = a.before[k];
+                  });
+                  if (Object.keys(restore).length) api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: a.id, ...restore } });
+                });
+              },
             };
           },
         };
@@ -302,10 +401,21 @@ export const createExecutor = (api) => {
           danger: true,
           lines: found.map((t) => describeTx(t, wallets)),
           apply: () => {
-            api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: ids });
+            // Versi terbaru yang dihapus (termasuk editan pengguna setelah kartu dibuat)
+            const now = latest();
+            const removed = ids.map((id) => now.transactions.find((t) => t.id === id)).filter(Boolean);
+            if (!removed.length) throw new Error('Transaksi yang mau dihapus sudah tidak ada.');
+            api.dispatch({ type: 'DELETE_MULTIPLE_TRANSACTIONS', payload: removed.map((t) => t.id) });
             return {
-              result: { ok: true, deleted: ids.length },
-              undo: () => [...found].reverse().forEach((t) => api.dispatch({ type: 'RESTORE_TRANSACTION', payload: t })),
+              result: { ok: true, deleted: removed.length },
+              undo: () => {
+                const fresh = latest();
+                const fallback = defaultWalletId(fresh.wallets);
+                [...removed].reverse().forEach((t) => {
+                  const walletExists = fresh.wallets.some((w) => w.id === (t.wallet || 'cash'));
+                  api.dispatch({ type: 'RESTORE_TRANSACTION', payload: walletExists ? t : { ...t, wallet: fallback } });
+                });
+              },
             };
           },
         };
@@ -330,25 +440,27 @@ export const createExecutor = (api) => {
             });
             return {
               result: { ok: true, wallet: { id, label, initial_balance: initial } },
-              undo: () => api.dispatch({ type: 'DELETE_WALLET', payload: id }),
+              undo: () => {
+                if (latest().wallets.some((w) => w.id === id)) api.dispatch({ type: 'DELETE_WALLET', payload: id });
+              },
             };
           },
         };
       }
 
       case 'update_wallet': {
-        const prev = wallets.find((w) => w.id === args.id);
+        const prev = wallets.find((w) => w.id === args.id) || wallets.find((w) => w.id === resolveWallet(args.id, wallets));
         if (!prev) return fail('Dompet tidak ditemukan.');
-        const next = cleanWallet(prev);
+        const patch = {};
         const changes = [];
-        if (typeof args.label === 'string' && args.label.trim() && args.label.trim() !== prev.label) {
-          next.label = args.label.trim().slice(0, 30);
-          changes.push(`nama “${prev.label}” → “${next.label}”`);
+        if (typeof args.label === 'string' && args.label.trim() && args.label.trim().slice(0, 30) !== prev.label) {
+          patch.label = args.label.trim().slice(0, 30);
+          changes.push(`nama “${prev.label}” → “${patch.label}”`);
         }
         if (isNum(args.initial_balance) && Math.round(args.initial_balance) !== (prev.initialBalance || 0)) {
           const value = Math.round(args.initial_balance);
           if (value < 0 || value > MAX_AI_AMOUNT) return fail('Saldo awal tidak valid.');
-          next.initialBalance = value;
+          patch.initialBalance = value;
           changes.push(`saldo awal ${formatCurrency(prev.initialBalance || 0)} → ${formatCurrency(value)}`);
         }
         if (!changes.length) return fail('Tidak ada yang berubah.');
@@ -358,22 +470,35 @@ export const createExecutor = (api) => {
           icon: 'edit',
           lines: [`${prev.label}: ${changes.join(', ')}`],
           apply: () => {
+            const cur = latest().wallets.find((w) => w.id === prev.id);
+            if (!cur) throw new Error('Dompet sudah tidak ada.');
+            const before = { label: cur.label, initialBalance: cur.initialBalance || 0 };
+            const next = { ...cleanWallet(cur), ...patch };
             api.dispatch({ type: 'UPDATE_WALLET', payload: next });
             return {
               result: { ok: true, wallet: { id: next.id, label: next.label, initial_balance: next.initialBalance || 0 } },
-              undo: () => api.dispatch({ type: 'UPDATE_WALLET', payload: cleanWallet(prev) }),
+              undo: () => {
+                const w = latest().wallets.find((x) => x.id === prev.id);
+                if (!w) return;
+                const restore = {};
+                if ('label' in patch && w.label === patch.label) restore.label = before.label;
+                if ('initialBalance' in patch && (w.initialBalance || 0) === patch.initialBalance) {
+                  restore.initialBalance = before.initialBalance;
+                }
+                if (Object.keys(restore).length) api.dispatch({ type: 'UPDATE_WALLET', payload: { ...cleanWallet(w), ...restore } });
+              },
             };
           },
         };
       }
 
       case 'delete_wallet': {
-        const wallet = wallets.find((w) => w.id === args.id);
+        const wallet = wallets.find((w) => w.id === args.id) || wallets.find((w) => w.id === resolveWallet(args.id, wallets));
         if (!wallet) return fail('Dompet tidak ditemukan.');
         if (wallet.isDefault) return fail('Dompet utama tidak bisa dihapus.');
         const target = getFallbackWallet(wallets, wallet.id);
         if (!target) return fail('Dompet terakhir tidak bisa dihapus.');
-        const moved = transactions.filter((t) => (t.wallet || 'cash') === wallet.id).map((t) => t.id);
+        const movedCount = transactions.filter((t) => (t.wallet || 'cash') === wallet.id).length;
         return {
           ok: true,
           title: 'Hapus dompet',
@@ -381,17 +506,34 @@ export const createExecutor = (api) => {
           danger: true,
           lines: [
             `Dompet “${wallet.label}”`,
-            moved.length ? `${moved.length} transaksi dipindahkan ke ${target.label}` : 'Tidak ada transaksi di dompet ini',
+            movedCount ? `${movedCount} transaksi dipindahkan ke ${target.label}` : 'Tidak ada transaksi di dompet ini',
             wallet.initialBalance ? `Saldo awal ${formatCurrency(wallet.initialBalance)} ikut terhapus` : null,
           ].filter(Boolean),
           apply: () => {
-            const prevWallets = api.getState().wallets.map(cleanWallet);
+            const now = latest();
+            const index = now.wallets.findIndex((w) => w.id === wallet.id);
+            if (index === -1) throw new Error('Dompet sudah tidak ada.');
+            const snapshot = cleanWallet(now.wallets[index]);
+            const fallback = getFallbackWallet(now.wallets, wallet.id);
+            if (!fallback) throw new Error('Dompet terakhir tidak bisa dihapus.');
+            const moved = new Set(now.transactions.filter((t) => (t.wallet || 'cash') === wallet.id).map((t) => t.id));
             api.dispatch({ type: 'DELETE_WALLET', payload: wallet.id });
             return {
-              result: { ok: true, deleted: wallet.label, moved_transactions: moved.length, moved_to: target.label },
+              result: { ok: true, deleted: snapshot.label, moved_transactions: moved.size, moved_to: fallback.label },
+              // Hanya dompet ini yang dikembalikan (dompet lain yang dibuat/diubah sesudahnya tetap),
+              // lalu transaksinya dipindah balik bila masih berada di dompet pengganti
               undo: () => {
-                api.dispatch({ type: 'SET_WALLETS', payload: prevWallets });
-                moved.forEach((id) => api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id, wallet: wallet.id } }));
+                const fresh = latest();
+                if (!fresh.wallets.some((w) => w.id === snapshot.id)) {
+                  const list = fresh.wallets.map(cleanWallet);
+                  list.splice(Math.min(index, list.length), 0, snapshot);
+                  api.dispatch({ type: 'SET_WALLETS', payload: list });
+                }
+                fresh.transactions.forEach((t) => {
+                  if (moved.has(t.id) && (t.wallet || 'cash') === fallback.id) {
+                    api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: t.id, wallet: snapshot.id } });
+                  }
+                });
               },
             };
           },

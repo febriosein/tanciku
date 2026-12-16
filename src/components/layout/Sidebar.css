@@ -11,7 +11,7 @@
   flex-direction: column;
   padding: 20px 14px 14px;
   z-index: 50;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color var(--transition-base);
+  transition: background-color var(--transition-base);
   user-select: none;
 }
 
@@ -37,10 +37,6 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-on-surface);
-}
-
-.sidebar__close {
-  display: none;
 }
 
 /* Navigation */
@@ -119,37 +115,8 @@
   white-space: nowrap;
 }
 
-/* Mobile drawer */
-.sidebar-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: 45;
-  animation: fadeIn 0.2s ease;
-}
-
-@media (min-width: 769px) {
-  .sidebar-backdrop { display: none; }
-}
-
+/* Mobile: navigasi ada di nav bar bawah & bilah atas — sidebar tidak dirender sama sekali
+   (juga tidak terjangkau VoiceOver/keyboard) */
 @media (max-width: 768px) {
-  /* Di atas navigasi bawah (z-index 50) */
-  .sidebar-backdrop {
-    z-index: 55;
-  }
-
-  .sidebar {
-    z-index: 60;
-    width: min(300px, 84vw);
-    transform: translateX(-100%);
-    box-shadow: var(--shadow-xl);
-    padding-top: calc(16px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  }
-  .sidebar--open-mobile {
-    transform: translateX(0);
-  }
-  .sidebar__close {
-    display: inline-flex;
-  }
+  .sidebar { display: none; }
 }

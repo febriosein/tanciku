@@ -99,12 +99,15 @@ const Composer = ({ disabled, busy, onSend, onStop }) => {
     setPreview(null);
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e?.preventDefault();
     if (busy || disabled || (!text.trim() && !file)) return;
-    onSend({ text, file });
+    const sentText = text;
     setText('');
     clearFile();
+    // Tidak terkirim (mis. foto gagal dibuka): kembalikan teks yang sudah diketik
+    const sent = await onSend({ text: sentText, file });
+    if (sent === false && sentText.trim()) setText((current) => current || sentText);
   };
 
   const onPick = (e) => {
@@ -203,12 +206,13 @@ const Assistant = () => {
   const stickRef = useRef(true);
 
   // Kalimat yang diteruskan dari form transaksi (mis. hasil suara berisi beberapa transaksi)
+  // (menunggu bila asisten masih menjawab pesan lain, supaya kalimatnya tidak hilang)
   const forwarded = location.state?.prompt;
   useEffect(() => {
-    if (!forwarded || !ai.ready) return;
+    if (!forwarded || !ai.ready || busy) return;
     navigate(location.pathname, { replace: true, state: null });
     send({ text: forwarded });
-  }, [forwarded, ai.ready, navigate, location.pathname, send]);
+  }, [forwarded, ai.ready, busy, navigate, location.pathname, send]);
 
   // Gulir ke dasar HALAMAN (bukan ke akhir daftar pesan), supaya pesan terakhir berada
   // tepat di atas kolom pesan & nav bar, tidak tertutup olehnya
@@ -375,11 +379,24 @@ const Assistant = () => {
                 />
               );
             }
+            if (item.role === 'notice') {
+              return (
+                <div key={item.id} className="ai-event ai-event--notice">
+                  <span className="material-symbols-outlined">stop_circle</span>
+                  {item.text}
+                  {item === lastItem && !busy && (
+                    <button type="button" className="ai-event__action" onClick={retry}>
+                      Coba lagi
+                    </button>
+                  )}
+                </div>
+              );
+            }
             return (
               <div key={item.id} className="ai-error" role="alert">
                 <span className="material-symbols-outlined">error</span>
                 <span>{item.text}</span>
-                {item === lastItem && !busy && (
+                {item === lastItem && !busy && item.retry !== false && (
                   <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={retry}>
                     Coba lagi
                   </button>

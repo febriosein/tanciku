@@ -22,10 +22,17 @@ const loadImage = async (file) => {
   }
 };
 
+// Batas sisi terpanjang kanvas yang aman di Safari iPhone
+const MAX_CANVAS_SIDE = 4096;
+
 /**
+ * Ukuran dibatasi berdasarkan LUAS (maxSize × maxSize piksel), bukan sisi terpanjang, supaya
+ * screenshot yang sangat panjang (mis. riwayat e-wallet 1179×8000) tetap cukup lebar untuk dibaca.
+ * @param {object} [opts]
+ * @param {'area'|'side'} [opts.fit] - 'side': sisi terpanjang ≤ maxSize (dipakai untuk thumbnail)
  * @returns {Promise<{ dataUrl: string, width: number, height: number }>}
  */
-export const compressImage = async (file, { maxSize = 1600, quality = 0.82 } = {}) => {
+export const compressImage = async (file, { maxSize = 1600, quality = 0.82, fit = 'area' } = {}) => {
   if (!file || !String(file.type).startsWith('image/')) {
     throw new AiError('File harus berupa gambar (JPG atau PNG).', 'bad_file');
   }
@@ -39,7 +46,9 @@ export const compressImage = async (file, { maxSize = 1600, quality = 0.82 } = {
 
   const srcW = image.width || image.naturalWidth;
   const srcH = image.height || image.naturalHeight;
-  const scale = Math.min(1, maxSize / Math.max(srcW, srcH));
+  const scale = fit === 'side'
+    ? Math.min(1, maxSize / Math.max(srcW, srcH))
+    : Math.min(1, Math.sqrt((maxSize * maxSize) / (srcW * srcH)), MAX_CANVAS_SIDE / Math.max(srcW, srcH));
   const width = Math.max(1, Math.round(srcW * scale));
   const height = Math.max(1, Math.round(srcH * scale));
 
@@ -58,6 +67,6 @@ export const compressImage = async (file, { maxSize = 1600, quality = 0.82 } = {
 
 // Thumbnail kecil untuk ditampilkan di riwayat chat (tidak dikirim ulang ke AI)
 export const makeThumbnail = async (file) => {
-  const { dataUrl } = await compressImage(file, { maxSize: 240, quality: 0.7 });
+  const { dataUrl } = await compressImage(file, { maxSize: 240, quality: 0.7, fit: 'side' });
   return dataUrl;
 };

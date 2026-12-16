@@ -6,13 +6,35 @@ import { DEFAULT_WALLETS, WALLET_PRESETS } from './wallets';
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// "50.000", "Rp 50000", 50000 → 50000. Nominal selalu positif & bulat.
-const toAmount = (value) => {
-  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(Math.abs(value)) : NaN;
-  if (typeof value === 'string') {
-    const digits = value.replace(/[^\d]/g, '');
-    return digits ? Number(digits) : NaN;
+// Nominal dari teks, format Indonesia maupun Inggris. Nominal selalu positif & bulat.
+//   "50.000" / "Rp 50.000" / "50,000" → 50000      "Rp 45.500,00" / "25000.00" → 45500 / 25000
+//   "12,5" → 13 (desimal dibulatkan)               "1,5 juta" → 1500000, "25rb" / "25k" → 25000
+const parseAmountText = (input) => {
+  let v = input.trim().toLowerCase().replace(/^-|^\+/, '').replace(/rp\.?|idr/g, '').replace(/\s+/g, '');
+  let multiplier = 1;
+  const suffix = v.match(/(juta|jt|ribu|rb|k)$/);
+  if (suffix) {
+    multiplier = suffix[1] === 'juta' || suffix[1] === 'jt' ? 1_000_000 : 1_000;
+    v = v.slice(0, -suffix[1].length);
   }
+  v = v.replace(/^-|,-$|\.-$/g, '');
+
+  let num;
+  if (/^\d+(\.\d+)?e[+-]?\d+$/.test(v)) num = Number(v); // 2.5e4
+  else if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v)) num = Number(v.replace(/\./g, '').replace(',', '.')); // 1.234.567,89
+  else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v)) num = Number(v.replace(/,/g, '')); // 1,234,567.89
+  else if (/^\d+,\d+$/.test(v)) num = Number(v.replace(',', '.')); // 12,5
+  else if (/^\d+(\.\d+)?$/.test(v)) num = Number(v); // 25000.00
+  else {
+    const digits = v.replace(/[^\d]/g, ''); // format lain: ambil angkanya saja (cara lama)
+    num = digits ? Number(digits) : NaN;
+  }
+  return Number.isFinite(num) ? Math.round(num * multiplier) : NaN;
+};
+
+export const toAmount = (value) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(Math.abs(value)) : NaN;
+  if (typeof value === 'string') return parseAmountText(value);
   return NaN;
 };
 

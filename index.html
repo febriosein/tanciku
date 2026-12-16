@@ -35,13 +35,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" crossorigin="anonymous" />
 
-    <!-- Pasang tema sebelum render agar tidak berkedip terang → gelap -->
+    <!-- Pasang tema sebelum render agar tidak berkedip terang → gelap.
+         Warna bilah browser/status (theme-color) mengikuti tema APLIKASI, bukan tema sistem. -->
     <script>
       (function () {
         try {
           var t = localStorage.getItem('tanciku_theme');
           if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           document.documentElement.setAttribute('data-theme', t);
+          var color = t === 'dark' ? '#0b0d10' : '#f5f6f8';
+          var metas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', color);
         } catch (e) {}
       })();
     </script>

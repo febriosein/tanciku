@@ -30,7 +30,7 @@ const MAX_STEPS = 6;
  * apiRef = riwayat pesan format API (tanpa system prompt)
  */
 const AssistantProvider = ({ children }) => {
-  const { transactions, wallets, filter, dispatch } = useTransactions();
+  const { transactions, wallets, filter, dispatch, getLatestState } = useTransactions();
   const { setTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -50,8 +50,16 @@ const AssistantProvider = ({ children }) => {
   stateRef.current = { transactions, wallets, filter };
 
   const executor = useMemo(
-    () => createExecutor({ getState: () => stateRef.current, dispatch, navigate, setTheme, setHideBalance }),
-    [dispatch, navigate, setTheme]
+    () =>
+      createExecutor({
+        getState: () => stateRef.current,
+        getLatest: getLatestState,
+        dispatch,
+        navigate,
+        setTheme,
+        setHideBalance,
+      }),
+    [dispatch, getLatestState, navigate, setTheme]
   );
   const executorRef = useRef(executor);
   useEffect(() => {
@@ -77,11 +85,13 @@ const AssistantProvider = ({ children }) => {
     setApiVersion((v) => v + 1);
   }, []);
 
-  // Satu putaran: panggil AI, jalankan tools baca/atur, berhenti bila perlu persetujuan
-  const runLoop = useCallback(async () => {
-    const controller = new AbortController();
+  // Satu putaran: panggil AI, jalankan tools baca/atur, berhenti bila perlu persetujuan.
+  // controller boleh diberikan oleh send() yang sudah menandai "sibuk" sejak foto dikompres.
+  const runLoop = useCallback(async (given) => {
+    const controller = given || new AbortController();
     abortRef.current = controller;
     setBusy(true);
+    let imagesRead = false; // foto baru dianggap terkirim setelah AI benar-benar menjawab
     try {
       for (let step = 0; step < MAX_STEPS; step += 1) {
         const currentWallets = stateRef.current.wallets;
@@ -92,11 +102,21 @@ const AssistantProvider = ({ children }) => {
           signal: controller.signal,
           timeoutMs: 60_000, // proxy berhenti di 55 dtk dan mengirim galat yang jelas
         });
+        // Dihentikan tepat saat jawaban tiba: jangan diproses
+        if (controller.signal.aborted) throw Object.assign(new Error('Dibatalkan.'), { code: 'aborted' });
+        imagesRead = true;
 
         const toolCalls = (Array.isArray(message.tool_calls) ? message.tool_calls : []).filter(
           (tc) => tc?.id && tc.function?.name
         );
         const text = String(message.content || '').trim();
+
+        // Jawaban kosong (tanpa teks & tanpa aksi): tampilkan galat yang bisa dicoba lagi,
+        // jangan simpan pesan kosong ke riwayat
+        if (!text && !toolCalls.length) {
+          pushItem({ role: 'error', text: 'AI tidak memberi jawaban. Coba lagi.' });
+          return;
+        }
 
         appendApi({
           role: 'assistant',
@@ -164,11 +184,15 @@ const AssistantProvider = ({ children }) => {
       });
     } catch (error) {
       if (error?.code !== 'aborted') pushItem({ role: 'error', text: error?.message || 'Terjadi kesalahan.' });
+      else if (!controller.silent) pushItem({ role: 'notice', text: 'Dihentikan.' });
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      apiRef.current = stripImages(apiRef.current);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setBusy(false);
+      }
+      // Foto yang belum terbaca AI tetap disimpan di memori, supaya "Coba lagi" mengirimnya ulang
+      if (imagesRead) apiRef.current = stripImages(apiRef.current);
       setApiVersion((v) => v + 1);
-      setBusy(false);
     }
   }, [appendApi, pushItem]);
 
@@ -238,21 +262,26 @@ const AssistantProvider = ({ children }) => {
     [updateItem]
   );
 
+  /**
+   * Kirim pesan. Selesai (resolve) begitu pesan masuk antrean — tidak menunggu jawaban AI.
+   * @returns {Promise<boolean>} false bila tidak terkirim (sedang sibuk, kosong, atau foto gagal dibuka)
+   */
   const send = useCallback(
     async ({ text = '', file = null } = {}) => {
       const clean = String(text).trim();
-      if ((!clean && !file) || abortRef.current) return;
+      if ((!clean && !file) || abortRef.current) return false;
 
-      // Kartu yang belum dijawab dianggap tidak disetujui
-      if (pendingRef.current) {
-        const { itemId, toolMessages, writes } = pendingRef.current;
-        pendingRef.current = null;
-        updateItem(itemId, { status: 'cancelled' });
-        appendApi(
-          ...toolMessages,
-          ...writes.map((w) => toolMessage(w.id, { ok: false, cancelled: true, message: 'Pengguna melanjutkan tanpa menyetujui.' }))
-        );
-      }
+      // Langsung tandai sibuk (juga selama foto dikompres), supaya pesan kedua tidak menjalankan
+      // percakapan kedua secara bersamaan, dan tombol Stop sudah berfungsi
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setBusy(true);
+      const release = () => {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setBusy(false);
+        }
+      };
 
       let content = clean;
       let thumb = null;
@@ -265,9 +294,25 @@ const AssistantProvider = ({ children }) => {
             { type: 'image_url', image_url: { url: dataUrl } },
           ];
         } catch (error) {
-          pushItem({ role: 'error', text: error?.message || 'Foto tidak bisa dibuka.' });
-          return;
+          release();
+          pushItem({ role: 'error', text: error?.message || 'Foto tidak bisa dibuka.', retry: false });
+          return false;
         }
+        if (controller.signal.aborted) {
+          release();
+          return false;
+        }
+      }
+
+      // Kartu yang belum dijawab dianggap tidak disetujui
+      if (pendingRef.current) {
+        const { itemId, toolMessages, writes } = pendingRef.current;
+        pendingRef.current = null;
+        updateItem(itemId, { status: 'cancelled' });
+        appendApi(
+          ...toolMessages,
+          ...writes.map((w) => toolMessage(w.id, { ok: false, cancelled: true, message: 'Pengguna melanjutkan tanpa menyetujui.' }))
+        );
       }
 
       const notes = notesRef.current.splice(0);
@@ -281,7 +326,8 @@ const AssistantProvider = ({ children }) => {
       pushItem({ role: 'user', text: clean || 'Foto struk', thumb });
       apiRef.current = repairApi(trimApi(apiRef.current));
       appendApi({ role: 'user', content });
-      await runLoop();
+      runLoop(controller);
+      return true;
     },
     [appendApi, pushItem, runLoop, updateItem]
   );
@@ -299,7 +345,13 @@ const AssistantProvider = ({ children }) => {
   }, [runLoop]);
 
   const reset = useCallback(() => {
-    abortRef.current?.abort();
+    // Dihentikan diam-diam (tanpa catatan "Dihentikan" di chat baru)
+    if (abortRef.current) {
+      abortRef.current.silent = true;
+      abortRef.current.abort();
+    }
+    abortRef.current = null;
+    setBusy(false);
     pendingRef.current = null;
     undoRef.current.clear();
     notesRef.current = [];

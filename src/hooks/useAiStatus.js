@@ -3,7 +3,9 @@ import { fetchAiStatus, getStoredKey } from '../ai/client';
 import { AI_KEY_EVENT } from '../ai/config';
 import { useOnlineStatus } from './useOnlineStatus';
 
-// Status proxy dibagi antar komponen supaya tidak dicek berulang kali
+// Status proxy dibagi antar komponen supaya tidak dicek berulang kali.
+// Hanya hasil BERHASIL yang disimpan: kegagalan (mis. dibuka saat sinyal hilang) selalu dicek
+// ulang, supaya AI tidak "mati" sampai aplikasi ditutup paksa.
 let cachedStatus = null;
 let inflight = null;
 
@@ -11,7 +13,7 @@ const loadStatus = (force = false) => {
   if (!force && cachedStatus) return Promise.resolve(cachedStatus);
   if (!inflight) {
     inflight = fetchAiStatus().then((status) => {
-      cachedStatus = status;
+      cachedStatus = status.proxy ? status : null;
       inflight = null;
       return status;
     });
@@ -53,6 +55,27 @@ export const useAiStatus = () => {
     setStatus(s);
     return s;
   }, []);
+
+  // Status terakhir gagal: cek lagi saat internet kembali atau aplikasi dibuka lagi
+  const failed = Boolean(status && !status.proxy);
+  useEffect(() => {
+    if (!failed || !isOnline) return undefined;
+    let alive = true;
+    const recheck = () => {
+      if (document.visibilityState === 'hidden') return;
+      loadStatus(true).then((s) => {
+        if (alive) setStatus(s);
+      });
+    };
+    recheck(); // baru online lagi
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('focus', recheck);
+    };
+  }, [failed, isOnline]);
 
   let reason = null;
   if (!isOnline) reason = 'offline';
