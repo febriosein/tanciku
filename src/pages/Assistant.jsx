@@ -323,7 +323,6 @@ const Assistant = () => {
 
       <div className="assistant__composer-wrap">
         <Composer disabled={!ai.ready} busy={busy} onSend={send} onStop={stop} />
-        <p className="assistant__disclaimer">AI bisa keliru — periksa sebelum menyetujui perubahan.</p>
       </div>
     </div>
   );

@@ -418,21 +418,28 @@
 
 .ai-composer__attachment span { flex: 1; }
 
-.assistant__disclaimer {
-  margin-top: 6px;
-  text-align: center;
-  font-size: 11px;
-  color: var(--color-on-surface-muted);
-}
-
 @media (max-width: 768px) {
   .assistant {
     min-height: calc(100dvh - var(--mobile-topbar-height) - var(--bottom-nav-height) - 40px);
   }
 
+  /* Kolom pesan menempel langsung di atas nav bar dan menyatu dengannya:
+     lebar penuh, latar sama dengan nav, dan menutup padding bawah halaman (24px) */
   .assistant__composer-wrap {
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-    padding-bottom: 8px;
+    margin: 0 -16px -24px;
+    padding: 8px 12px;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .ai-composer {
+    box-shadow: none;
+  }
+
+  /* Tanpa garis pemisah antara kolom pesan dan nav bar */
+  .app-shell:has(.assistant) .bottom-nav {
+    border-top-color: transparent;
   }
 
   .assistant__suggestions {
