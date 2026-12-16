@@ -6,6 +6,7 @@ import { ToastProvider } from './context/ToastContext';
 import MobileTopBar from './components/layout/MobileTopBar';
 import Sidebar from './components/layout/Sidebar';
 import BottomNav from './components/layout/BottomNav';
+import ScrollToTop from './components/layout/ScrollToTop';
 import OfflineBanner from './components/ui/OfflineBanner';
 import DataLoadNotice from './components/ui/DataLoadNotice';
 import Dashboard from './pages/Dashboard';
@@ -53,6 +54,8 @@ const AppContent = () => {
             {/* Asisten AI hidup di tingkat aplikasi agar percakapan tidak terputus saat pindah halaman */}
             <AssistantProvider>
             <div className="app-shell">
+              {/* Harus sebelum <Routes>: efeknya jalan lebih dulu daripada halaman yang dibuka */}
+              <ScrollToTop />
               <OfflineBanner />
               <DataLoadNotice />
               <MobileTopBar />

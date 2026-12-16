@@ -230,8 +230,18 @@ const Assistant = () => {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Pesan baru / AI mulai atau selesai menjawab: ikut ke bawah
+  // Pesan baru / AI mulai atau selesai menjawab: ikut ke bawah.
+  // Tidak dijalankan saat halaman baru dibuka (sudah di bawah lewat efek di atas): animasi gulir
+  // yang masih berjalan bisa terbawa ke halaman lain bila pengguna cepat pindah halaman.
+  const itemsSeenRef = useRef(null);
   useEffect(() => {
+    const key = `${items.length}:${busy}`;
+    if (itemsSeenRef.current === null) {
+      itemsSeenRef.current = key;
+      return;
+    }
+    if (itemsSeenRef.current === key) return;
+    itemsSeenRef.current = key;
     stickRef.current = true;
     scrollToBottom('smooth');
   }, [items.length, busy]);
