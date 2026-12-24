@@ -213,7 +213,7 @@ const AssistantProvider = ({ children }) => {
         }
         try {
           const { result, undo } = w.prepared.apply();
-          results.push(toolMessage(w.id, result));
+          results.push(toolMessage(w.id, { ...result, message: 'Sudah disetujui pengguna dan sudah tersimpan.' }));
           undos.push(undo);
         } catch (error) {
           failed += 1;

@@ -1,0 +1,152 @@
+/* Jawaban AI (RichText.jsx) */
+.rich-text > * + * { margin-top: 10px; }
+
+.rich-text__heading {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.rich-text > * + .rich-text__heading { margin-top: 18px; }
+.rich-text > .rich-text__heading + * { margin-top: 4px; }
+
+.rich-text hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+.rich-text > * + hr,
+.rich-text > hr + * { margin-top: 14px; }
+
+.rich-text blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-on-surface-variant);
+}
+
+.rich-text code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--color-surface-container);
+  font-size: 0.92em;
+}
+
+.rich-text pre {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-surface-container);
+  font-size: 0.92em;
+  overflow-x: auto;
+}
+
+/* ----- Daftar biasa ----- */
+.rich-text ul,
+.rich-text ol { padding-left: 20px; }
+.rich-text li + li,
+.rich-text li > ul,
+.rich-text li > ol { margin-top: 4px; }
+.rich-text li::marker { color: var(--color-on-surface-variant); }
+
+/* ----- Daftar "nama: nominal": nama di kiri, nominal sejajar di kanan ----- */
+.rich-text .rich-rows {
+  padding-left: 0;
+  list-style: none;
+}
+
+.rich-text .rich-rows__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 0;
+  padding: 7px 0;
+}
+.rich-text .rich-rows__item + .rich-rows__item { border-top: 1px solid var(--color-border); }
+.rich-text .rich-rows__item--text { color: var(--color-on-surface-variant); }
+
+.rich-rows__label {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rich-rows__number,
+.rich-rows__note { color: var(--color-on-surface-variant); }
+
+/* Keterangan (mis. nama dompet) di bawah namanya */
+.rich-rows__note {
+  display: block;
+  font-size: var(--font-size-sm);
+}
+
+.rich-rows__value {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rich-rows__amount { font-weight: 600; }
+
+/* Lebar tetap, supaya nominal tetap sejajar walau persennya beda panjang */
+.rich-rows__percent {
+  min-width: 42px;
+  font-size: var(--font-size-sm);
+  text-align: right;
+  color: var(--color-on-surface-variant);
+}
+
+/* ----- Tabel ----- */
+.rich-table {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rich-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rich-table th,
+.rich-table td {
+  padding: 7px 0 7px 12px;
+  text-align: left;
+  vertical-align: baseline;
+}
+.rich-table th:first-child,
+.rich-table td:first-child { padding-left: 0; }
+
+.rich-table th {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+}
+
+.rich-table td { border-top: 1px solid var(--color-border); }
+
+.rich-table .rich-table__number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rich-table--short-first td:first-child { white-space: nowrap; }
+
+.rich-table .rich-table__total td {
+  border-top-color: var(--color-border-strong);
+  font-weight: 700;
+}
+
+/* Masih ada kolom di kanan: tepinya memudar sebagai petunjuk bisa digeser */
+.rich-table--more {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+/* Lebih dari 3 kolom: digeser ke samping, kolom pertama tetap terlihat */
+.rich-table--wide { font-size: var(--font-size-sm); }
+.rich-table--wide th:first-child,
+.rich-table--wide td:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 96px;
+  background: var(--color-surface);
+}

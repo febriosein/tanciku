@@ -116,9 +116,9 @@ export const createExecutor = (api) => {
         list.filter((t) => t.type === 'expense').forEach((t) => {
           byCat[t.category] = (byCat[t.category] || 0) + t.amount;
         });
-        const top = Object.entries(byCat)
+        // Semua kategori (bukan hanya yang teratas), supaya rincian AI selalu lengkap & jumlahnya cocok
+        const categories = Object.entries(byCat)
           .sort((x, y) => y[1] - x[1])
-          .slice(0, 5)
           .map(([id, total]) => ({
             category: id,
             label: getCategoryById(id).label,
@@ -133,7 +133,7 @@ export const createExecutor = (api) => {
           expense,
           balance: income - expense,
           transaction_count: list.length,
-          top_expense_categories: top,
+          expense_by_category: categories,
         };
       }
 

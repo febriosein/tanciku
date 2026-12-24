@@ -48,7 +48,7 @@ export const buildTools = (wallets) => {
   };
 
   return [
-    fn('get_summary', 'Total pemasukan, pengeluaran, selisih, jumlah transaksi, dan kategori pengeluaran terbesar pada rentang tanggal.', {
+    fn('get_summary', 'Total pemasukan, pengeluaran, selisih, jumlah transaksi, dan pengeluaran per kategori (lengkap, dari yang terbesar) pada rentang tanggal.', {
       start_date: DATE,
       end_date: DATE,
       type: TYPE,
