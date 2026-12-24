@@ -14,10 +14,13 @@ import { normalizeTransactions, normalizeWallets, normalizeProfile } from '../ut
 import { readQuarantine, quarantineCount, clearQuarantine, QUARANTINE_EVENT, QUARANTINE_KEY } from '../utils/quarantine';
 import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { useBackup } from '../hooks/useBackup';
+import { BACKUP_INTERVALS, BACKUP_KEY, fingerprintOf, recordBackup, setBackupInterval } from '../utils/backup';
+import { downloadJson } from '../utils/download';
 import './Settings.css';
 
 const Settings = () => {
-  const { transactions, wallets, walletBalances, totalBalance, profile, dispatch } = useTransactions();
+  const { transactions, wallets, walletBalances, totalBalance, profile, dispatch, getLatestState } = useTransactions();
   const { theme, setTheme } = useTheme();
   const toast = useToast();
 
@@ -40,6 +43,8 @@ const Settings = () => {
   const [hideBalance] = useHideBalance();
   const money = (value) => (hideBalance ? HIDDEN_AMOUNT : formatCurrency(value));
 
+  const { lastLabel, changed, every, backup } = useBackup();
+
   // Data rusak yang disimpan terpisah saat aplikasi dimuat
   const [quarantine, setQuarantine] = useState(readQuarantine);
   useEffect(() => {
@@ -48,18 +53,6 @@ const Settings = () => {
     return () => window.removeEventListener(QUARANTINE_EVENT, sync);
   }, []);
   const brokenCount = quarantineCount(quarantine);
-
-  const downloadJson = (data, filename) => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 
   const handleDownloadBroken = () => {
     if (!quarantine) return;
@@ -104,19 +97,6 @@ const Settings = () => {
     dispatch({ type: 'DELETE_WALLET', payload: walletToDelete.id });
     toast.info(`Dompet "${walletToDelete.label}" dihapus. Transaksinya dipindahkan ke ${deleteTarget.label}.`);
     setWalletToDelete(null);
-  };
-
-  const handleExportJSON = () => {
-    const backupData = {
-      version: '1.3.0',
-      exportedAt: new Date().toISOString(),
-      profile,
-      wallets,
-      transactions,
-    };
-    downloadJson(backupData, `tanciku_backup_${todayISO()}.json`);
-
-    toast.success('Backup data JSON berhasil diunduh!');
   };
 
   const handleExportPDF = () => {
@@ -195,6 +175,9 @@ const Settings = () => {
       setUserName(importedProfile.name);
     }
 
+    // File cadangan lengkap = data sekarang sudah punya salinan, jadi pengingat mulai dihitung dari sini
+    if (importedWallets && !skipped) recordBackup(fingerprintOf(getLatestState()));
+
     setPendingImport(null);
     toast.success(
       skipped > 0
@@ -213,6 +196,7 @@ const Settings = () => {
     // Riwayat chat AI berisi nominal, catatan & foto struk — ikut dihapus
     localStorage.removeItem('tanciku_ai_chat');
     localStorage.removeItem(QUARANTINE_KEY);
+    localStorage.removeItem(BACKUP_KEY);
     // Set profil dengan nama kosong → memicu onboarding saat reload
     localStorage.setItem('tanciku_profile', JSON.stringify({ name: '', currency: 'IDR' }));
 
@@ -405,11 +389,35 @@ const Settings = () => {
               </div>
               <div className="settings-row__text">
                 <span className="settings-row__label">Ekspor cadangan</span>
-                <span className="settings-row__hint">Semua data ke file JSON</span>
+                <span className="settings-row__hint">
+                  {lastLabel
+                    ? `Terakhir ${lastLabel}${changed ? ' · ada perubahan baru' : ''}`
+                    : 'Belum pernah dicadangkan'}
+                </span>
               </div>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleExportJSON}>
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={backup}>
                 Ekspor
               </button>
+            </div>
+
+            <div className="settings-row">
+              <div className="ui-icon-tile settings-row__icon">
+                <span className="material-symbols-outlined">notifications</span>
+              </div>
+              <div className="settings-row__text">
+                <label className="settings-row__label" htmlFor="backup-interval">Pengingat cadangan</label>
+                <span className="settings-row__hint">Muncul di Beranda</span>
+              </div>
+              <select
+                id="backup-interval"
+                className="ui-select settings-row__select"
+                value={every}
+                onChange={(e) => setBackupInterval(Number(e.target.value))}
+              >
+                {BACKUP_INTERVALS.map((i) => (
+                  <option key={i.days} value={i.days}>{i.label}</option>
+                ))}
+              </select>
             </div>
 
             <div className="settings-row">

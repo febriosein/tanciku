@@ -1,4 +1,5 @@
 import React from 'react';
+import { BACKUP_KEY } from '../../utils/backup';
 import './ErrorBoundary.css';
 
 // tanciku_rusak = data rusak yang disimpan terpisah saat dimuat (ikut dicadangkan)
@@ -43,6 +44,7 @@ class ErrorBoundary extends React.Component {
     DATA_KEYS.forEach((key) => localStorage.removeItem(key));
     localStorage.removeItem('tanciku_filter');
     localStorage.removeItem('tanciku_ai_chat'); // riwayat chat AI ikut dihapus
+    localStorage.removeItem(BACKUP_KEY);
     window.location.reload();
   };
 

@@ -244,6 +244,17 @@
   outline-offset: 2px;
 }
 
+.settings-row__select.ui-select {
+  width: auto;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 28px 0 10px;
+  background-position: right 8px center;
+}
+
+/* Label di sebelah pilihan boleh dua baris, tidak dipotong */
+.settings-row__text > label.settings-row__label { white-space: normal; }
+
 .settings-row__buttons {
   display: flex;
   gap: 6px;

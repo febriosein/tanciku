@@ -1,0 +1,45 @@
+.backup-reminder {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.backup-reminder__icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+.backup-reminder__icon .material-symbols-outlined { font-size: 19px; }
+
+.backup-reminder__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.backup-reminder__title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.backup-reminder__desc {
+  margin-top: 2px;
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.backup-reminder__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+/* HP: tombol turun ke baris sendiri, sejajar kanan */
+@media (max-width: 560px) {
+  .backup-reminder { flex-wrap: wrap; }
+  .backup-reminder__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

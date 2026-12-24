@@ -5,6 +5,7 @@ import Header from '../components/layout/Header';
 import TotalBalanceCard from '../components/dashboard/TotalBalanceCard';
 import SummaryCard from '../components/dashboard/SummaryCard';
 import DonutChart from '../components/dashboard/DonutChart';
+import BackupReminder from '../components/dashboard/BackupReminder';
 import LineChart from '../components/dashboard/LineChart';
 import TransactionList from '../components/transactions/TransactionList';
 import FilterBar from '../components/transactions/FilterBar';
@@ -58,6 +59,8 @@ const Dashboard = () => {
 
       <div className="dashboard">
         <TotalBalanceCard />
+
+        <BackupReminder />
 
         {/* Semua filter yang memengaruhi angka di halaman ini harus terlihat */}
         <FilterBar showTypeFilter showWalletFilter />
