@@ -9,8 +9,11 @@ import BackupReminder from '../components/dashboard/BackupReminder';
 import LineChart from '../components/dashboard/LineChart';
 import TransactionList from '../components/transactions/TransactionList';
 import FilterBar from '../components/transactions/FilterBar';
+import BudgetCard from '../components/budget/BudgetCard';
+import BudgetModal from '../components/budget/BudgetModal';
 import WalletModal from '../components/wallets/WalletModal';
 import { formatCurrency } from '../utils/formatCurrency';
+import { hasBudgets } from '../utils/budget';
 import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
 import { formatMonthLabel, formatRangeLabel } from '../utils/formatDate';
 import './Dashboard.css';
@@ -27,7 +30,8 @@ const getPeriodLabel = (filter) => {
 };
 
 const Dashboard = () => {
-  const { summary, filter, wallets, dispatch } = useTransactions();
+  const { summary, filter, wallets, budgets, dispatch } = useTransactions();
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [selectedWalletToEdit, setSelectedWalletToEdit] = useState(null);
   const [hideBalance] = useHideBalance();
@@ -70,6 +74,8 @@ const Dashboard = () => {
           <SummaryCard type="expense" amount={summary.expense} />
           <SummaryCard type="balance" amount={summary.balance} />
         </div>
+
+        <BudgetCard onEdit={() => setBudgetModalOpen(true)} />
 
         {/* Dompet */}
         <section className="dashboard__wallets-section" data-purpose="wallets-grid-section">
@@ -164,6 +170,12 @@ const Dashboard = () => {
           <section className="ui-card">
             <div className="ui-section-header">
               <h2 className="ui-section-title">Pengeluaran per kategori</h2>
+              {!hasBudgets(budgets) && (
+                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setBudgetModalOpen(true)}>
+                  <span className="material-symbols-outlined">add</span>
+                  <span>Anggaran</span>
+                </button>
+              )}
             </div>
             <DonutChart />
           </section>
@@ -187,6 +199,8 @@ const Dashboard = () => {
         onClose={() => setWalletModalOpen(false)}
         wallet={selectedWalletToEdit}
       />
+
+      {budgetModalOpen && <BudgetModal onClose={() => setBudgetModalOpen(false)} />}
     </>
   );
 };

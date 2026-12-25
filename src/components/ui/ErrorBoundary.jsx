@@ -3,7 +3,7 @@ import { BACKUP_KEY } from '../../utils/backup';
 import './ErrorBoundary.css';
 
 // tanciku_rusak = data rusak yang disimpan terpisah saat dimuat (ikut dicadangkan)
-const DATA_KEYS = ['tanciku_transactions', 'tanciku_wallets', 'tanciku_profile', 'tanciku_rusak'];
+const DATA_KEYS = ['tanciku_transactions', 'tanciku_wallets', 'tanciku_profile', 'tanciku_budgets', 'tanciku_rusak'];
 
 // Unduh data mentah apa adanya, supaya tidak ada yang hilang walau aplikasi error
 const downloadRawBackup = () => {

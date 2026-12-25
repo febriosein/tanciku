@@ -17,7 +17,7 @@ npm run dev
 ## Fitur AI
 
 - **Foto struk** dan **Suara** di form "Transaksi baru" — mengisi form otomatis, pengguna tetap menekan Simpan.
-- **Asisten** (menu Asisten) — tanya data keuangan, catat/ubah/hapus transaksi & dompet, atur filter,
+- **Asisten** (menu Asisten) — tanya data keuangan, catat/ubah/hapus transaksi & dompet, atur anggaran, atur filter,
   halaman, dan tema. Setiap perubahan data menunggu tombol **Setujui** dan bisa diurungkan.
 
 ### Cara kerjanya

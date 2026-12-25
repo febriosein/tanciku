@@ -17,6 +17,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useBackup } from '../hooks/useBackup';
 import { BACKUP_INTERVALS, BACKUP_KEY, fingerprintOf, recordBackup, setBackupInterval } from '../utils/backup';
 import { downloadJson } from '../utils/download';
+import { hasBudgets, normalizeBudgets } from '../utils/budget';
 import './Settings.css';
 
 const Settings = () => {
@@ -133,6 +134,7 @@ const Settings = () => {
           transactions: emergency.tanciku_transactions,
           wallets: emergency.tanciku_wallets,
           profile: emergency.tanciku_profile,
+          budgets: emergency.tanciku_budgets,
         };
       }
 
@@ -155,6 +157,8 @@ const Settings = () => {
         skipped,
         wallets: isBackup && Array.isArray(imported.wallets) ? normalizeWallets(imported.wallets) : null,
         profile: isBackup && imported.profile ? normalizeProfile(imported.profile) : null,
+        // File dari sebelum ada fitur anggaran: anggaran sekarang dibiarkan
+        budgets: isBackup && imported.budgets ? normalizeBudgets(imported.budgets) : null,
       });
     };
     reader.onerror = () => toast.error('Gagal membaca file');
@@ -164,19 +168,22 @@ const Settings = () => {
 
   const handleConfirmImport = () => {
     if (!pendingImport) return;
-    const { transactions: items, wallets: importedWallets, profile: importedProfile, skipped } = pendingImport;
+    const { transactions: items, wallets: importedWallets, profile: importedProfile, budgets: importedBudgets, skipped } = pendingImport;
 
     // Transaksi dulu, baru dompet: dompet yang dipakai transaksi tapi tidak ada di file
     // dibuat otomatis, dan tidak ada dompet sisa dari data lama yang ikut tercipta
     dispatch({ type: 'SET_TRANSACTIONS', payload: items });
     if (importedWallets) dispatch({ type: 'SET_WALLETS', payload: importedWallets });
+    if (importedBudgets) dispatch({ type: 'SET_BUDGETS', payload: importedBudgets });
     if (importedProfile && importedProfile.name) {
       dispatch({ type: 'SET_PROFILE', payload: importedProfile });
       setUserName(importedProfile.name);
     }
 
     // File cadangan lengkap = data sekarang sudah punya salinan, jadi pengingat mulai dihitung dari sini
-    if (importedWallets && !skipped) recordBackup(fingerprintOf(getLatestState()));
+    const latest = getLatestState();
+    const complete = importedWallets && !skipped && (importedBudgets || !hasBudgets(latest.budgets));
+    if (complete) recordBackup(fingerprintOf(latest));
 
     setPendingImport(null);
     toast.success(
@@ -197,6 +204,7 @@ const Settings = () => {
     localStorage.removeItem('tanciku_ai_chat');
     localStorage.removeItem(QUARANTINE_KEY);
     localStorage.removeItem(BACKUP_KEY);
+    localStorage.removeItem('tanciku_budgets');
     // Set profil dengan nama kosong → memicu onboarding saat reload
     localStorage.setItem('tanciku_profile', JSON.stringify({ name: '', currency: 'IDR' }));
 
@@ -484,7 +492,7 @@ const Settings = () => {
                 </div>
                 <div className="settings-row__text">
                   <span className="settings-row__label">Hapus semua data</span>
-                  <span className="settings-row__hint">Transaksi, dompet, profil, dan chat AI di perangkat ini</span>
+                  <span className="settings-row__hint">Transaksi, dompet, anggaran, profil, dan chat AI di perangkat ini</span>
                 </div>
                 <button
                   type="button"
@@ -639,7 +647,7 @@ const Settings = () => {
             <p className="confirm-dialog__desc">
               {transactions.length} transaksi saat ini akan diganti dengan{' '}
               {pendingImport.transactions.length} transaksi dari file
-              {pendingImport.wallets ? ', termasuk daftar dompet' : ''}.
+              {pendingImport.wallets ? `, termasuk daftar dompet${pendingImport.budgets ? ' dan anggaran' : ''}` : ''}.
               {pendingImport.skipped > 0 && ` ${pendingImport.skipped} data tidak dikenali akan dilewati.`}
             </p>
             <div className="confirm-dialog__actions">

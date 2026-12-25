@@ -52,8 +52,8 @@ const splitRow = (line) => {
 };
 
 const NUMERIC_CELL =
-  /^[~≈]?\s*[-+−–]?\s*(?:Rp\s*)?[-+−–]?\s*\d+(?:[.,]\d+)*\s*(?:%|x|×|kali|rb|ribu|jt|juta|miliar)?(?:\s*\([^()]*\))?$/i;
-const EMPTY_CELL = /^[-–—]?$/;
+  /^(?:(?:lewat|sisa|naik|turun)\s+)?[~≈]?\s*[-+−–]?\s*(?:Rp\s*)?[-+−–]?\s*\d+(?:[.,]\d+)*\s*(?:%|x|×|kali|rb|ribu|jt|juta|miliar)?(?:\s*\([^()]*\))?$/i;
+const EMPTY_CELL = /^(?:[-–—]|habis)?$/i; // tidak menentukan rata kanan/kiri
 
 const buildTable = (header, body) => {
   const columns = Math.max(header.length, ...body.map((r) => r.length));

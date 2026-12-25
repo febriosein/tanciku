@@ -1,0 +1,213 @@
+.budget-card {
+  --near: #d97706;
+}
+[data-theme='dark'] .budget-card { --near: var(--color-warning); }
+
+/* ----- Kepala: berapa yang masih boleh dipakai ----- */
+.budget-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Teks tombol lurus dengan tepi kanan angka di bawahnya */
+.budget-card__edit { margin-right: -12px; }
+
+.budget-card__summary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.budget-card__figure {
+  display: block;
+  font-size: var(--font-size-3xl);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.budget-card__total--over .budget-card__figure { color: var(--color-expense); }
+
+.budget-card__caption {
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.budget-card__daily {
+  flex-shrink: 0;
+  text-align: right;
+}
+.budget-card__daily-figure {
+  display: block;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+/* ----- Daftar ----- */
+.budget-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 4px 32px;
+  margin-top: 14px;
+  list-style: none;
+}
+
+.budget-row { min-width: 0; }
+
+.budget-row__main {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto 18px;
+  grid-template-areas:
+    'icon name left chevron'
+    'icon meter meter .';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+@media (hover: hover) {
+  .budget-row__main:hover { background: var(--color-surface-container-low); }
+}
+
+.budget-row__icon {
+  grid-area: icon;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-color) 12%, transparent);
+  font-size: 18px;
+}
+[data-theme='dark'] .budget-row__icon { background: color-mix(in srgb, var(--c-color) 18%, transparent); }
+
+.budget-row__name {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.budget-row__label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-row__caption {
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
+}
+
+.budget-row__left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+.budget-row__amount { font-weight: 700; }
+.budget-row--over .budget-row__amount { color: var(--color-expense); }
+
+.budget-row__chevron {
+  grid-area: chevron;
+  justify-self: start;
+  width: 18px;
+  margin-left: -4px;
+  font-size: 18px;
+  color: var(--color-on-surface-muted);
+  transition: transform var(--transition-base);
+}
+.budget-row__main[aria-expanded='true'] .budget-row__chevron { transform: rotate(180deg); }
+
+/* ----- Bilah: ujung bilah = batas (lurus dengan nominalnya).
+   Kelebihannya menjulur keluar dari bilah, ke bawah panah. ----- */
+.budget-row__meter {
+  grid-area: meter;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 9px;
+}
+
+.budget-row__track {
+  width: 100%;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-container-high);
+  overflow: hidden;
+}
+
+.budget-row__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: width var(--transition-slow);
+}
+.budget-row--near .budget-row__fill { background: var(--near); }
+.budget-row--over .budget-row__fill { background: color-mix(in srgb, var(--color-expense) 38%, var(--color-surface-container-high)); }
+.budget-row--over .budget-row__track { border-radius: var(--radius-full) 1px 1px var(--radius-full); }
+
+.budget-row__overflow {
+  position: absolute;
+  left: calc(100% + 2px);
+  min-width: 5px;
+  max-width: 28px;
+  height: 9px;
+  border-radius: 1px var(--radius-full) var(--radius-full) 1px;
+  background: var(--color-expense);
+}
+
+/* ----- Rincian saat dibuka ----- */
+.budget-detail {
+  padding: 2px 30px 12px 52px; /* sejajar dengan nama & nominal di atasnya */
+  font-size: var(--font-size-sm);
+}
+.budget-detail__intro { color: var(--color-on-surface-variant); }
+.budget-detail ul {
+  margin: 6px 0;
+  list-style: none;
+}
+
+.budget-detail__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+}
+.budget-detail__note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.budget-detail__date {
+  flex-shrink: 0;
+  color: var(--color-on-surface-variant);
+}
+
+.budget-card__more { margin: 6px 0 -6px -12px; }
+
+@media (max-width: 768px) {
+  .budget-list { grid-template-columns: minmax(0, 1fr); }
+}

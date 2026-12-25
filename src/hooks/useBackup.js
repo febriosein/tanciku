@@ -15,7 +15,7 @@ import {
 
 /** Status cadangan data + aksi mencadangkan; dipakai Beranda (pengingat) dan Pengaturan. */
 export const useBackup = () => {
-  const { transactions, wallets, profile } = useTransactions();
+  const { transactions, wallets, profile, budgets } = useTransactions();
   const toast = useToast();
   const [info, setInfo] = useState(readBackupInfo);
 
@@ -31,8 +31,8 @@ export const useBackup = () => {
   }, []);
 
   const fingerprint = useMemo(
-    () => fingerprintOf({ transactions, wallets, profile }),
-    [transactions, wallets, profile]
+    () => fingerprintOf({ transactions, wallets, profile, budgets }),
+    [transactions, wallets, profile, budgets]
   );
 
   const savingRef = useRef(false); // ketukan kedua saat lembar Bagikan masih terbuka diabaikan
@@ -41,7 +41,7 @@ export const useBackup = () => {
     savingRef.current = true;
     try {
       const result = await saveJson(
-        { version: '1.3.0', exportedAt: new Date().toISOString(), profile, wallets, transactions },
+        { version: '1.3.0', exportedAt: new Date().toISOString(), profile, budgets, wallets, transactions },
         `tanciku_backup_${todayISO()}.json`
       );
       if (result === 'cancelled') {
@@ -60,7 +60,7 @@ export const useBackup = () => {
     } finally {
       savingRef.current = false;
     }
-  }, [fingerprint, profile, toast, transactions, wallets]);
+  }, [budgets, fingerprint, profile, toast, transactions, wallets]);
 
   return {
     due: isBackupDue({ info, transactions, fingerprint }),

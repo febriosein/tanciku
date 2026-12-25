@@ -1,5 +1,5 @@
 // Definisi tools untuk asisten (format OpenAI function calling)
-import { ALL_CATEGORY_IDS } from '../appContext';
+import { ALL_CATEGORY_IDS, EXPENSE_CATEGORY_IDS } from '../appContext';
 
 // Jenis tool menentukan perlakuannya:
 //  read  → dijalankan langsung, hanya membaca data
@@ -9,6 +9,7 @@ export const TOOL_KIND = {
   get_summary: 'read',
   list_transactions: 'read',
   get_wallets: 'read',
+  get_budgets: 'read',
   navigate: 'app',
   set_filter: 'app',
   set_theme: 'app',
@@ -19,6 +20,7 @@ export const TOOL_KIND = {
   add_wallet: 'write',
   update_wallet: 'write',
   delete_wallet: 'write',
+  set_budgets: 'write',
 };
 
 const fn = (name, description, properties, required = []) => ({
@@ -71,6 +73,8 @@ export const buildTools = (wallets) => {
 
     fn('get_wallets', 'Daftar dompet beserta saldo saat ini dan total saldo.', {}),
 
+    fn('get_budgets', 'Anggaran bulanan per kategori untuk bulan ini: batas, yang sudah terpakai, dan sisanya.', {}),
+
     fn('add_transactions', 'Catat satu atau beberapa transaksi baru. Pengguna akan mengonfirmasi.', {
       transactions: {
         type: 'array',
@@ -108,6 +112,21 @@ export const buildTools = (wallets) => {
     fn('delete_wallet', 'Hapus dompet (bukan dompet utama); transaksinya dipindahkan ke dompet utama. Pengguna akan mengonfirmasi.', {
       id: WALLET,
     }, ['id']),
+
+    fn('set_budgets', 'Buat, ubah, atau hapus anggaran bulanan per kategori pengeluaran. Kategori yang tidak disebut tidak berubah. Pengguna akan mengonfirmasi.', {
+      budgets: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            category: { type: 'string', enum: EXPENSE_CATEGORY_IDS, description: 'id kategori pengeluaran' },
+            amount: { type: 'number', description: 'Batas rupiah per bulan; 0 = hapus anggarannya' },
+          },
+          required: ['category', 'amount'],
+          additionalProperties: false,
+        },
+      },
+    }, ['budgets']),
 
     fn('navigate', 'Buka halaman aplikasi.', {
       page: { type: 'string', enum: ['beranda', 'transaksi', 'statistik', 'pengaturan', 'asisten'] },

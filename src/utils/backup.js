@@ -49,11 +49,13 @@ export const setBackupInterval = (days) => write({ every: days, snoozeUntil: nul
 
 // Sidik jari isi data (FNV-1a), untuk tahu apakah ada yang berubah sejak cadangan terakhir.
 // Hanya field yang dibuat pengguna; saldo hasil hitungan tidak ikut.
-export const fingerprintOf = ({ transactions, wallets, profile }) => {
+export const fingerprintOf = ({ transactions, wallets, profile, budgets }) => {
   const text = JSON.stringify([
     transactions.map((t) => [t.id, t.type, t.amount, t.date, t.category, t.wallet || 'cash', t.note || '']),
     wallets.map((w) => [w.id, w.label, w.icon, w.color, w.initialBalance || 0, Boolean(w.isDefault)]),
     profile?.name || '',
+    // Hanya bila ada, supaya cadangan dari sebelum fitur anggaran tidak dianggap berubah
+    ...(Object.keys(budgets || {}).length ? [budgets] : []),
   ]);
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);

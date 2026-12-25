@@ -1,0 +1,74 @@
+.budget-form__intro {
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.budget-form__list {
+  margin: 8px 0 20px;
+  list-style: none;
+}
+
+.budget-form__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.budget-form__row + .budget-form__row { border-top: 1px solid var(--color-border); }
+
+.budget-form__icon {
+  flex-shrink: 0;
+  width: 24px;
+  font-size: 20px;
+  text-align: center;
+}
+
+.budget-form__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.budget-form__label { font-weight: 600; }
+
+.budget-form__hint,
+.budget-form__error {
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
+}
+.budget-form__error { color: var(--color-expense); }
+
+.budget-form__amount {
+  position: relative;
+  flex-shrink: 0;
+  width: 144px;
+}
+
+.budget-form__currency {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+  pointer-events: none;
+}
+
+.budget-form__input {
+  padding-left: 38px;
+  font-weight: 600;
+  text-align: right;
+}
+.budget-form__input[aria-invalid='true'] { border-color: var(--color-expense); }
+
+.budget-form__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .budget-form__footer .ui-btn { flex: 1; }
+}

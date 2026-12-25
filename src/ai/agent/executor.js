@@ -6,6 +6,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { formatMonthLabel, parseISODate, todayISO } from '../../utils/formatDate';
 import { getFallbackWallet } from '../../utils/wallets';
 import { toAmount } from '../../utils/sanitize';
+import { MAX_BUDGET, budgetPeriod, budgetRows, budgetTotals } from '../../utils/budget';
 import { toDraft, MAX_AI_AMOUNT, MAX_NOTE, parseLooseDate, resolveCategory, resolveWallet } from '../drafts';
 import { ALL_CATEGORY_IDS, EXPENSE_CATEGORY_IDS, INCOME_CATEGORY_IDS, defaultWalletId } from '../appContext';
 
@@ -86,7 +87,7 @@ const PERIOD_LABEL = {
 
 /**
  * @param {object} api
- * @param {() => {transactions: object[], wallets: object[]}} api.getState - data terbaru
+ * @param {() => {transactions: object[], wallets: object[], budgets: object}} api.getState - data terbaru
  * @param {() => {transactions: object[], wallets: object[]}} [api.getLatest] - data terkini tanpa menunggu render
  * @param {Function} api.dispatch
  * @param {(path: string) => void} api.navigate
@@ -162,6 +163,29 @@ export const createExecutor = (api) => {
             transaction_count: w.transactionCount || 0,
           })),
         };
+
+      case 'get_budgets': {
+        const today = todayISO();
+        const { key } = budgetPeriod(null, today);
+        const rows = budgetRows(api.getState().budgets || {}, transactions, key);
+        if (!rows.length) return { ok: true, month: key, budgets: [], message: 'Belum ada anggaran.' };
+        const totals = budgetTotals(rows);
+        return {
+          ok: true,
+          month: key,
+          budgets: rows.map((r) => ({
+            category: r.category,
+            label: r.label,
+            limit: r.limit,
+            spent: r.spent,
+            remaining: r.remaining,
+            percent_used: r.percent,
+          })),
+          total_limit: totals.limit,
+          total_spent: totals.spent,
+          total_remaining: totals.remaining,
+        };
+      }
 
       case 'navigate': {
         const page = PAGES[args.page];
@@ -565,6 +589,55 @@ export const createExecutor = (api) => {
                     count += 1;
                   }
                 });
+                return count;
+              },
+            };
+          },
+        };
+      }
+
+      case 'set_budgets': {
+        const list = Array.isArray(args.budgets) ? args.budgets : [];
+        if (!list.length) return fail('Tidak ada anggaran yang diatur.');
+        const budgets = api.getState().budgets || {};
+        const patch = {};
+        for (const b of list) {
+          const category = resolveCategory(b?.category, 'expense');
+          if (!category) return fail(`Kategori “${b?.category}” bukan kategori pengeluaran.`);
+          const amount = isNum(b.amount) && b.amount < 0 ? NaN : toAmount(b.amount);
+          if (!(amount >= 0) || amount > MAX_BUDGET) return fail(`Nominal anggaran “${b?.amount}” tidak valid.`);
+          patch[category] = amount;
+        }
+        Object.keys(patch).forEach((id) => {
+          if (patch[id] === (budgets[id] || 0)) delete patch[id];
+        });
+        const ids = Object.keys(patch);
+        if (!ids.length) return fail('Tidak ada yang berubah dari anggaran saat ini.');
+        return {
+          ok: true,
+          title: ids.every((id) => !patch[id]) ? 'Hapus anggaran' : 'Atur anggaran',
+          icon: 'savings',
+          lines: ids.map((id) => {
+            const { label } = getCategoryById(id);
+            if (!patch[id]) return `${label}: anggaran ${formatCurrency(budgets[id])} dihapus`;
+            return budgets[id]
+              ? `${label}: ${formatCurrency(budgets[id])} → ${formatCurrency(patch[id])} per bulan`
+              : `${label}: ${formatCurrency(patch[id])} per bulan`;
+          }),
+          apply: () => {
+            const now = latest().budgets || {};
+            const before = Object.fromEntries(ids.map((id) => [id, now[id] || 0]));
+            api.dispatch({ type: 'UPDATE_BUDGETS', payload: patch });
+            return {
+              result: { ok: true, budgets: ids.map((id) => ({ category: id, label: getCategoryById(id).label, amount: patch[id] })) },
+              undo: () => {
+                const fresh = latest().budgets || {};
+                // Yang sudah diubah lagi oleh pengguna dibiarkan
+                const restore = Object.fromEntries(
+                  ids.filter((id) => (fresh[id] || 0) === patch[id] && before[id] !== patch[id]).map((id) => [id, before[id]])
+                );
+                const count = Object.keys(restore).length;
+                if (count) api.dispatch({ type: 'UPDATE_BUDGETS', payload: restore });
                 return count;
               },
             };

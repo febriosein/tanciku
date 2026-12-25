@@ -5,6 +5,7 @@ import { DEFAULT_WALLETS, getFallbackWallet } from '../utils/wallets';
 import { getCategoryById } from '../utils/categories';
 import { normalizeTransactions, normalizeWallets, normalizeProfile, ensureWalletsForTransactions } from '../utils/sanitize';
 import { matchesPeriod } from '../utils/period';
+import { normalizeBudgets } from '../utils/budget';
 import { quarantineItems, quarantineRaw } from '../utils/quarantine';
 
 // ===== INITIAL SAMPLE DATA =====
@@ -205,6 +206,13 @@ const transactionReducer = (state, action) => {
     case 'SET_PROFILE':
       return { ...state, profile: { ...state.profile, ...action.payload } };
 
+    // Anggaran bulanan per kategori. SET = ganti semua; UPDATE = hanya kategori yang disebut (0 = hapus)
+    case 'SET_BUDGETS':
+      return { ...state, budgets: normalizeBudgets(action.payload) };
+
+    case 'UPDATE_BUDGETS':
+      return { ...state, budgets: normalizeBudgets({ ...state.budgets, ...action.payload }) };
+
     // Tanggal berganti saat aplikasi masih terbuka (mis. lewat tengah malam / ganti bulan).
     // Periode yang masih menunjuk "hari itu" ikut maju; periode yang dipilih manual tidak diubah.
     case 'ROLL_PERIOD': {
@@ -242,6 +250,7 @@ const initialState = {
   transactions: [],
   wallets: DEFAULT_WALLETS,
   profile: DEFAULT_PROFILE,
+  budgets: {},
   filter: getDefaultFilter(),
 };
 
@@ -249,6 +258,7 @@ const STORAGE_KEYS = {
   transactions: 'tanciku_transactions',
   wallets: 'tanciku_wallets',
   profile: 'tanciku_profile',
+  budgets: 'tanciku_budgets',
 };
 
 const parseStored = (raw) => {
@@ -264,6 +274,7 @@ export const TransactionProvider = ({ children }) => {
   const [savedTransactions, setSavedTransactions] = useLocalStorage(STORAGE_KEYS.transactions, []);
   const [savedWallets, setSavedWallets] = useLocalStorage(STORAGE_KEYS.wallets, DEFAULT_WALLETS);
   const [savedProfile, setSavedProfile] = useLocalStorage(STORAGE_KEYS.profile, DEFAULT_PROFILE);
+  const [savedBudgets, setSavedBudgets] = useLocalStorage(STORAGE_KEYS.budgets, {});
   const [savedFilter, setSavedFilter] = useLocalStorage('tanciku_filter', null);
 
   // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash.
@@ -283,6 +294,7 @@ export const TransactionProvider = ({ children }) => {
         transactions,
         wallets: ensureWalletsForTransactions(normalizeWallets(savedWallets), transactions),
         profile: normalizeProfile(savedProfile),
+        budgets: normalizeBudgets(savedBudgets),
         filter: restoreFilter(savedFilter),
       },
     };
@@ -356,6 +368,8 @@ export const TransactionProvider = ({ children }) => {
         dispatch({ type: 'SET_WALLETS', payload: normalizeWallets(parseStored(e.newValue)) });
       } else if (e.key === STORAGE_KEYS.profile) {
         dispatch({ type: 'SET_PROFILE', payload: normalizeProfile(parseStored(e.newValue)) });
+      } else if (e.key === STORAGE_KEYS.budgets) {
+        dispatch({ type: 'SET_BUDGETS', payload: parseStored(e.newValue) });
       }
     };
     window.addEventListener('storage', onStorage);
@@ -374,6 +388,10 @@ export const TransactionProvider = ({ children }) => {
   useEffect(() => {
     setSavedProfile(state.profile);
   }, [state.profile, setSavedProfile]);
+
+  useEffect(() => {
+    setSavedBudgets(state.budgets);
+  }, [state.budgets, setSavedBudgets]);
 
   useEffect(() => {
     setSavedFilter(state.filter);
@@ -479,6 +497,7 @@ export const TransactionProvider = ({ children }) => {
     totalBalance: totalCombinedBalance,
     totalCombinedBalance,
     profile: state.profile,
+    budgets: state.budgets,
     filter: state.filter,
     today,
     summary: { income, expense, balance },
