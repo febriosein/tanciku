@@ -10,6 +10,8 @@ import TransactionList from '../components/transactions/TransactionList';
 import FilterBar from '../components/transactions/FilterBar';
 import BudgetCard from '../components/budget/BudgetCard';
 import BudgetModal from '../components/budget/BudgetModal';
+import GoalsCard from '../components/goals/GoalsCard';
+import RecapCard from '../components/recap/RecapCard';
 import WalletModal from '../components/wallets/WalletModal';
 import { formatCurrency } from '../utils/formatCurrency';
 import { hasBudgets } from '../utils/budget';
@@ -64,6 +66,8 @@ const Dashboard = () => {
         <TotalBalanceCard />
 
         <BackupReminder />
+
+        <RecapCard />
 
         {/* Semua filter yang memengaruhi angka di halaman ini harus terlihat */}
         <FilterBar showTypeFilter showWalletFilter />
@@ -146,6 +150,8 @@ const Dashboard = () => {
             })}
           </div>
         </section>
+
+        <GoalsCard />
 
         {/* Grafik */}
         <div className="dashboard__charts" data-purpose="charts-analytics">

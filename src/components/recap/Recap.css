@@ -1,0 +1,60 @@
+.recap-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.recap-totals__item dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+.recap-totals__item dd {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.recap-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 32px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+.recap-list:empty { display: none; }
+
+.recap-list__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.recap-list__icon {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--color-on-surface-muted);
+}
+.recap-list__icon--good { color: var(--color-income); }
+.recap-list__icon--bad { color: var(--color-expense); }
+
+/* HP: seperti buku kas — nama di kiri, nominal di kanan, selisih di bawah garis */
+@media (max-width: 768px) {
+  .recap-totals { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .recap-totals__item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .recap-totals__item dt { font-size: var(--font-size-base); }
+  .recap-totals__item dd { font-size: var(--font-size-base); }
+  .recap-totals__item--net {
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+  .recap-totals__item--net dd { font-size: var(--font-size-lg); }
+
+  .recap-list { grid-template-columns: minmax(0, 1fr); }
+}

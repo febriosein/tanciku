@@ -31,7 +31,7 @@ const MAX_STEPS = 6;
  * apiRef = riwayat pesan format API (tanpa system prompt)
  */
 const AssistantProvider = ({ children }) => {
-  const { transactions, wallets, budgets, filter, dispatch, getLatestState } = useTransactions();
+  const { transactions, wallets, budgets, recurring, goals, filter, dispatch, getLatestState } = useTransactions();
   const { setTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -47,8 +47,8 @@ const AssistantProvider = ({ children }) => {
   const abortRef = useRef(null);
 
   // Data terbaru untuk executor (dibaca setelah await, jadi lewat ref)
-  const stateRef = useRef({ transactions, wallets, budgets, filter });
-  stateRef.current = { transactions, wallets, budgets, filter };
+  const stateRef = useRef({ transactions, wallets, budgets, recurring, goals, filter });
+  stateRef.current = { transactions, wallets, budgets, recurring, goals, filter };
 
   const executor = useMemo(
     () =>

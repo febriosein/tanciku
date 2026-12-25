@@ -326,6 +326,29 @@
   border-color: var(--color-expense);
 }
 
+.tx-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-on-surface-variant);
+}
+.tx-field > .tx-hint { margin-top: 6px; }
+
+/* Ulangi tiap bulan */
+.tx-repeat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+.tx-repeat__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tx-repeat__label { font-weight: 600; }
+
 /* Saran catatan */
 .tx-suggestions {
   display: flex;

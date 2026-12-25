@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { getCategoryById } from '../../utils/categories';
 import { getWalletById } from '../../utils/wallets';
 import { formatDateShort } from '../../utils/formatDate';
+import { isRecurringTransaction } from '../../utils/recurring';
 import TransactionModal from './TransactionModal';
 import TransactionDetailModal from './TransactionDetailModal';
 import './TransactionItem.css';
@@ -98,6 +99,9 @@ const TransactionItem = ({
             <span className="transaction-item__wallet">
               <span className="material-symbols-outlined" aria-hidden="true">{wallet.icon}</span>
               <span>{wallet.label}</span>
+              {isRecurringTransaction(transaction) && (
+                <span className="material-symbols-outlined" role="img" aria-label="Dicatat otomatis" title="Dicatat otomatis">event_repeat</span>
+              )}
             </span>
             {transaction.note && (
               <>

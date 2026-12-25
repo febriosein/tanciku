@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import WalletModal from '../components/wallets/WalletModal';
 import InstallGuideModal from '../components/pwa/InstallGuideModal';
 import AiSettings from '../components/ai/AiSettings';
+import RecurringSection from '../components/recurring/RecurringSection';
 import { formatCurrency } from '../utils/formatCurrency';
 import { todayISO } from '../utils/formatDate';
 import { getFallbackWallet } from '../utils/wallets';
@@ -19,6 +20,7 @@ import { APP_COMMIT, APP_VERSION } from '../utils/version';
 import { BACKUP_INTERVALS, BACKUP_KEY, fingerprintOf, recordBackup, setBackupInterval } from '../utils/backup';
 import { downloadJson } from '../utils/download';
 import { hasBudgets, normalizeBudgets } from '../utils/budget';
+import { RECAP_KEY } from '../utils/recap';
 import './Settings.css';
 
 const Settings = () => {
@@ -132,6 +134,8 @@ const Settings = () => {
           wallets: emergency.tanciku_wallets,
           profile: emergency.tanciku_profile,
           budgets: emergency.tanciku_budgets,
+          recurring: emergency.tanciku_recurring,
+          goals: emergency.tanciku_goals,
         };
       }
 
@@ -154,8 +158,10 @@ const Settings = () => {
         skipped,
         wallets: isBackup && Array.isArray(imported.wallets) ? normalizeWallets(imported.wallets) : null,
         profile: isBackup && imported.profile ? normalizeProfile(imported.profile) : null,
-        // File dari sebelum ada fitur anggaran: anggaran sekarang dibiarkan
+        // File dari sebelum ada fitur ini: yang sekarang dibiarkan
         budgets: isBackup && imported.budgets ? normalizeBudgets(imported.budgets) : null,
+        recurring: isBackup && Array.isArray(imported.recurring) ? imported.recurring : null,
+        goals: isBackup && Array.isArray(imported.goals) ? imported.goals : null,
       });
     };
     reader.onerror = () => toast.error('Gagal membaca file');
@@ -165,13 +171,15 @@ const Settings = () => {
 
   const handleConfirmImport = () => {
     if (!pendingImport) return;
-    const { transactions: items, wallets: importedWallets, profile: importedProfile, budgets: importedBudgets, skipped } = pendingImport;
+    const { transactions: items, wallets: importedWallets, profile: importedProfile, budgets: importedBudgets, recurring: importedRecurring, goals: importedGoals, skipped } = pendingImport;
 
     // Transaksi dulu, baru dompet: dompet yang dipakai transaksi tapi tidak ada di file
     // dibuat otomatis, dan tidak ada dompet sisa dari data lama yang ikut tercipta
     dispatch({ type: 'SET_TRANSACTIONS', payload: items });
     if (importedWallets) dispatch({ type: 'SET_WALLETS', payload: importedWallets });
     if (importedBudgets) dispatch({ type: 'SET_BUDGETS', payload: importedBudgets });
+    if (importedRecurring) dispatch({ type: 'SET_RECURRING', payload: importedRecurring });
+    if (importedGoals) dispatch({ type: 'SET_GOALS', payload: importedGoals });
     if (importedProfile && importedProfile.name) {
       dispatch({ type: 'SET_PROFILE', payload: importedProfile });
       setUserName(importedProfile.name);
@@ -179,7 +187,10 @@ const Settings = () => {
 
     // File cadangan lengkap = data sekarang sudah punya salinan, jadi pengingat mulai dihitung dari sini
     const latest = getLatestState();
-    const complete = importedWallets && !skipped && (importedBudgets || !hasBudgets(latest.budgets));
+    const complete = importedWallets && !skipped &&
+      (importedBudgets || !hasBudgets(latest.budgets)) &&
+      (importedRecurring || !latest.recurring.length) &&
+      (importedGoals || !latest.goals.length);
     if (complete) recordBackup(fingerprintOf(latest));
 
     setPendingImport(null);
@@ -201,7 +212,7 @@ const Settings = () => {
     localStorage.removeItem('tanciku_ai_chat');
     localStorage.removeItem(QUARANTINE_KEY);
     localStorage.removeItem(BACKUP_KEY);
-    localStorage.removeItem('tanciku_budgets');
+    ['tanciku_budgets', 'tanciku_recurring', 'tanciku_goals', RECAP_KEY].forEach((key) => localStorage.removeItem(key));
     // Set profil dengan nama kosong → memicu onboarding saat reload
     localStorage.setItem('tanciku_profile', JSON.stringify({ name: '', currency: 'IDR' }));
 
@@ -384,6 +395,8 @@ const Settings = () => {
           </div>
         </section>
 
+        <RecurringSection />
+
         {/* ===== Data ===== */}
         <section className="settings-section">
           <h2 className="settings-section__title">Data</h2>
@@ -489,7 +502,7 @@ const Settings = () => {
                 </div>
                 <div className="settings-row__text">
                   <span className="settings-row__label">Hapus semua data</span>
-                  <span className="settings-row__hint">Transaksi, dompet, anggaran, profil, dan chat AI di perangkat ini</span>
+                  <span className="settings-row__hint">Transaksi, dompet, anggaran, target, profil, dan chat AI di perangkat ini</span>
                 </div>
                 <button
                   type="button"
@@ -644,7 +657,7 @@ const Settings = () => {
             <p className="confirm-dialog__desc">
               {transactions.length} transaksi saat ini akan diganti dengan{' '}
               {pendingImport.transactions.length} transaksi dari file
-              {pendingImport.wallets ? `, termasuk daftar dompet${pendingImport.budgets ? ' dan anggaran' : ''}` : ''}.
+              {pendingImport.wallets ? `, termasuk daftar dompet${pendingImport.goals || pendingImport.recurring ? ', anggaran, transaksi berulang, dan target' : pendingImport.budgets ? ' dan anggaran' : ''}` : ''}.
               {pendingImport.skipped > 0 && ` ${pendingImport.skipped} data tidak dikenali akan dilewati.`}
             </p>
             <div className="confirm-dialog__actions">

@@ -9,6 +9,7 @@ import { toAmount } from '../../utils/sanitize';
 import { MAX_BUDGET, budgetPeriod, budgetRows, budgetTotals } from '../../utils/budget';
 import { toDraft, MAX_AI_AMOUNT, MAX_NOTE, parseLooseDate, resolveCategory, resolveWallet } from '../drafts';
 import { ALL_CATEGORY_IDS, EXPENSE_CATEGORY_IDS, INCOME_CATEGORY_IDS, defaultWalletId } from '../appContext';
+import { preparePlanTool, runPlanTool } from './plans';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isISO = (v) => typeof v === 'string' && ISO.test(v);
@@ -249,7 +250,7 @@ export const createExecutor = (api) => {
       }
 
       default:
-        return fail(`Tool ${name} tidak dikenal.`);
+        return runPlanTool(name, api.getState()) || fail(`Tool ${name} tidak dikenal.`);
     }
   };
 
@@ -569,6 +570,7 @@ export const createExecutor = (api) => {
             const fallback = getFallbackWallet(now.wallets, wallet.id);
             if (!fallback) throw new Error('Dompet terakhir tidak bisa dihapus.');
             const moved = new Set(now.transactions.filter((t) => (t.wallet || 'cash') === wallet.id).map((t) => t.id));
+            const movedRules = new Set((now.recurring || []).filter((r) => r.wallet === wallet.id).map((r) => r.id));
             api.dispatch({ type: 'DELETE_WALLET', payload: wallet.id });
             return {
               result: { ok: true, deleted: snapshot.label, moved_transactions: moved.size, moved_to: fallback.label },
@@ -587,6 +589,11 @@ export const createExecutor = (api) => {
                   if (moved.has(t.id) && (t.wallet || 'cash') === fallback.id) {
                     api.dispatch({ type: 'UPDATE_TRANSACTION', payload: { id: t.id, wallet: snapshot.id } });
                     count += 1;
+                  }
+                });
+                (fresh.recurring || []).forEach((r) => {
+                  if (movedRules.has(r.id) && r.wallet === fallback.id) {
+                    api.dispatch({ type: 'SAVE_RECURRING', payload: { ...r, wallet: snapshot.id } });
                   }
                 });
                 return count;
@@ -646,7 +653,7 @@ export const createExecutor = (api) => {
       }
 
       default:
-        return fail(`Tool ${name} tidak dikenal.`);
+        return preparePlanTool(name, args, { state: api.getState(), latest, dispatch: api.dispatch }) || fail(`Tool ${name} tidak dikenal.`);
     }
   };
 

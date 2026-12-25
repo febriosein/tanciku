@@ -6,6 +6,8 @@ import { getCategoryById } from '../utils/categories';
 import { normalizeTransactions, normalizeWallets, normalizeProfile, ensureWalletsForTransactions } from '../utils/sanitize';
 import { matchesPeriod } from '../utils/period';
 import { normalizeBudgets } from '../utils/budget';
+import { normalizeRecurring, runRecurring } from '../utils/recurring';
+import { normalizeGoals } from '../utils/goals';
 import { quarantineItems, quarantineRaw } from '../utils/quarantine';
 
 // ===== INITIAL SAMPLE DATA =====
@@ -191,6 +193,7 @@ const transactionReducer = (state, action) => {
         ...state,
         transactions: remappedTransactions,
         wallets: filteredWallets,
+        recurring: state.recurring.map((r) => (r.wallet === action.payload ? { ...r, wallet: fallback.id } : r)),
         filter: state.filter.wallet === action.payload
           ? { ...state.filter, wallet: 'all' }
           : state.filter,
@@ -212,6 +215,62 @@ const transactionReducer = (state, action) => {
 
     case 'UPDATE_BUDGETS':
       return { ...state, budgets: normalizeBudgets({ ...state.budgets, ...action.payload }) };
+
+    // Transaksi berulang. RUN mencatat semua yang sudah jatuh tempo sampai hari ini
+    case 'SET_RECURRING':
+      return { ...state, recurring: normalizeRecurring(action.payload, todayISO()) };
+
+    case 'SAVE_RECURRING': {
+      const [rule] = normalizeRecurring([action.payload], todayISO());
+      if (!rule) return state;
+      const exists = state.recurring.some((r) => r.id === rule.id);
+      return {
+        ...state,
+        recurring: exists ? state.recurring.map((r) => (r.id === rule.id ? rule : r)) : [...state.recurring, rule],
+      };
+    }
+
+    case 'DELETE_RECURRING':
+      return { ...state, recurring: state.recurring.filter((r) => r.id !== action.payload) };
+
+    case 'RUN_RECURRING': {
+      const { created, recurring } = runRecurring(state, action.payload);
+      if (recurring === state.recurring) return state;
+      return { ...state, recurring, transactions: created.length ? [...created, ...state.transactions] : state.transactions };
+    }
+
+    // Target tabungan
+    case 'SET_GOALS':
+      return { ...state, goals: normalizeGoals(action.payload) };
+
+    case 'SAVE_GOAL': {
+      const exists = state.goals.some((g) => g.id === action.payload.id);
+      return {
+        ...state,
+        goals: normalizeGoals(exists
+          ? state.goals.map((g) => (g.id === action.payload.id ? { ...g, ...action.payload } : g))
+          : [...state.goals, action.payload]),
+      };
+    }
+
+    case 'DELETE_GOAL':
+      return { ...state, goals: state.goals.filter((g) => g.id !== action.payload) };
+
+    case 'ADD_GOAL_ENTRY':
+      return {
+        ...state,
+        goals: normalizeGoals(state.goals.map((g) =>
+          g.id === action.payload.goalId ? { ...g, entries: [...g.entries, action.payload.entry] } : g
+        )),
+      };
+
+    case 'DELETE_GOAL_ENTRY':
+      return {
+        ...state,
+        goals: state.goals.map((g) =>
+          g.id === action.payload.goalId ? { ...g, entries: g.entries.filter((e) => e.id !== action.payload.entryId) } : g
+        ),
+      };
 
     // Tanggal berganti saat aplikasi masih terbuka (mis. lewat tengah malam / ganti bulan).
     // Periode yang masih menunjuk "hari itu" ikut maju; periode yang dipilih manual tidak diubah.
@@ -251,6 +310,8 @@ const initialState = {
   wallets: DEFAULT_WALLETS,
   profile: DEFAULT_PROFILE,
   budgets: {},
+  recurring: [],
+  goals: [],
   filter: getDefaultFilter(),
 };
 
@@ -259,6 +320,8 @@ const STORAGE_KEYS = {
   wallets: 'tanciku_wallets',
   profile: 'tanciku_profile',
   budgets: 'tanciku_budgets',
+  recurring: 'tanciku_recurring',
+  goals: 'tanciku_goals',
 };
 
 const parseStored = (raw) => {
@@ -275,6 +338,8 @@ export const TransactionProvider = ({ children }) => {
   const [savedWallets, setSavedWallets] = useLocalStorage(STORAGE_KEYS.wallets, DEFAULT_WALLETS);
   const [savedProfile, setSavedProfile] = useLocalStorage(STORAGE_KEYS.profile, DEFAULT_PROFILE);
   const [savedBudgets, setSavedBudgets] = useLocalStorage(STORAGE_KEYS.budgets, {});
+  const [savedRecurring, setSavedRecurring] = useLocalStorage(STORAGE_KEYS.recurring, []);
+  const [savedGoals, setSavedGoals] = useLocalStorage(STORAGE_KEYS.goals, []);
   const [savedFilter, setSavedFilter] = useLocalStorage('tanciku_filter', null);
 
   // Data dari penyimpanan selalu dibersihkan dulu: data rusak tidak boleh membuat crash.
@@ -295,6 +360,8 @@ export const TransactionProvider = ({ children }) => {
         wallets: ensureWalletsForTransactions(normalizeWallets(savedWallets), transactions),
         profile: normalizeProfile(savedProfile),
         budgets: normalizeBudgets(savedBudgets),
+        recurring: normalizeRecurring(savedRecurring, todayISO()),
+        goals: normalizeGoals(savedGoals),
         filter: restoreFilter(savedFilter),
       },
     };
@@ -370,6 +437,10 @@ export const TransactionProvider = ({ children }) => {
         dispatch({ type: 'SET_PROFILE', payload: normalizeProfile(parseStored(e.newValue)) });
       } else if (e.key === STORAGE_KEYS.budgets) {
         dispatch({ type: 'SET_BUDGETS', payload: parseStored(e.newValue) });
+      } else if (e.key === STORAGE_KEYS.recurring) {
+        dispatch({ type: 'SET_RECURRING', payload: parseStored(e.newValue) });
+      } else if (e.key === STORAGE_KEYS.goals) {
+        dispatch({ type: 'SET_GOALS', payload: parseStored(e.newValue) });
       }
     };
     window.addEventListener('storage', onStorage);
@@ -392,6 +463,14 @@ export const TransactionProvider = ({ children }) => {
   useEffect(() => {
     setSavedBudgets(state.budgets);
   }, [state.budgets, setSavedBudgets]);
+
+  useEffect(() => {
+    setSavedRecurring(state.recurring);
+  }, [state.recurring, setSavedRecurring]);
+
+  useEffect(() => {
+    setSavedGoals(state.goals);
+  }, [state.goals, setSavedGoals]);
 
   useEffect(() => {
     setSavedFilter(state.filter);
@@ -498,6 +577,8 @@ export const TransactionProvider = ({ children }) => {
     totalCombinedBalance,
     profile: state.profile,
     budgets: state.budgets,
+    recurring: state.recurring,
+    goals: state.goals,
     filter: state.filter,
     today,
     summary: { income, expense, balance },

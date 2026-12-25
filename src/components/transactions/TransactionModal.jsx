@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
 import { useToast } from '../../context/ToastContext';
 import { CATEGORIES } from '../../utils/categories';
-import { todayISO, parseISODate } from '../../utils/formatDate';
+import { todayISO, parseISODate, formatDate } from '../../utils/formatDate';
 import { matchesPeriod, monthLabelOf } from '../../utils/period';
 import { evaluateMathExpression, isMathExpression } from '../../utils/calculator';
 import { parsePastedAmount } from '../../utils/amountInput';
+import { newRule, nextOccurrence } from '../../utils/recurring';
 import Modal from '../ui/Modal';
 import AiQuickFill from '../ai/AiQuickFill';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +36,9 @@ const NOTE_SUGGESTIONS = {
   other_expense: ['Belanja Lain', 'Keperluan Mendadak'],
   other_income: ['Pendapatan Lain'],
 };
+
+const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const dayOf = (iso) => Number(iso.slice(8, 10));
 
 const getYesterdayISO = () => {
   const d = new Date();
@@ -66,6 +70,7 @@ const buildInitialForm = (transaction, isDuplicate, defaultWalletId) => {
     wallet: defaultWalletId,
     date: todayISO(),
     note: '',
+    day: dayOf(todayISO()), // hanya dipakai form transaksi berulang
   };
 };
 
@@ -73,12 +78,15 @@ const buildInitialForm = (transaction, isDuplicate, defaultWalletId) => {
    FORM (dipakai di mobile & desktop)
    Hanya di-mount saat terbuka, jadi state selalu segar.
    ============================================= */
-const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose, isMobile, title }) => {
+// nextDateFor diisi = form transaksi berulang (tanggal diganti "tiap tanggal berapa")
+const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose, isMobile, title, nextDateFor = null }) => {
   const isEditing = !!transaction && !isDuplicate;
+  const isRule = !!nextDateFor;
   const defaultWalletId = wallets[0]?.id || 'cash';
   const [form, setForm] = useState(() => buildInitialForm(transaction, isDuplicate, defaultWalletId));
   const [error, setError] = useState('');
   const [dateError, setDateError] = useState('');
+  const [repeat, setRepeat] = useState(false);
   const amountInputRef = useRef(null);
 
   useEffect(() => {
@@ -191,6 +199,12 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
       return;
     }
 
+    if (isRule) {
+      onSubmit({ ...form, amount: Math.round(numAmount) });
+      onClose();
+      return;
+    }
+
     // Tanggal wajib & valid (input tanggal bisa dikosongkan dengan Backspace)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date || '')) {
       setDateError('Pilih tanggal transaksi');
@@ -203,7 +217,7 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
       return;
     }
 
-    onSubmit({ ...form, amount: Math.round(numAmount) });
+    onSubmit({ ...form, amount: Math.round(numAmount) }, { repeat });
     onClose();
   };
 
@@ -222,7 +236,7 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
   const fields = (
     <>
       {/* Isi otomatis dengan AI (hanya untuk transaksi baru) */}
-      {!transaction && (
+      {!transaction && !isRule && (
         <AiQuickFill wallets={wallets} onFill={applyDraft} onMultiple={handleMultiple} />
       )}
 
@@ -364,6 +378,24 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
       </fieldset>
 
       {/* Tanggal */}
+      {isRule ? (
+        <div className="tx-field">
+          <label className="ui-label" htmlFor="tx-day-select">Dicatat tiap tanggal</label>
+          <select
+            id="tx-day-select"
+            className="ui-select"
+            value={form.day}
+            onChange={(e) => update({ day: Number(e.target.value) })}
+            aria-describedby="tx-day-hint"
+          >
+            {MONTH_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <p id="tx-day-hint" className="tx-hint">
+            Berikutnya {formatDate(nextDateFor(form.day))}.
+            {form.day > 28 && ' Di bulan yang lebih pendek, dicatat pada hari terakhirnya.'}
+          </p>
+        </div>
+      ) : (
       <fieldset className="tx-field">
         <legend className="ui-label">Tanggal</legend>
         <div className="tx-dates">
@@ -393,7 +425,26 @@ const TransactionForm = ({ transaction, isDuplicate, wallets, onSubmit, onClose,
           />
         </div>
         {dateError && <p className="tx-amount__error" role="alert">{dateError}</p>}
+
+        {!isEditing && (
+          <label className="tx-repeat">
+            <span className="tx-repeat__text">
+              <span className="tx-repeat__label">Ulangi tiap bulan</span>
+              {repeat && form.date && (
+                <span className="tx-hint">Berikutnya {formatDate(nextOccurrence(dayOf(form.date), todayStr))}</span>
+              )}
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="ui-switch"
+              checked={repeat}
+              onChange={(e) => setRepeat(e.target.checked)}
+            />
+          </label>
+        )}
       </fieldset>
+      )}
 
       {/* Catatan */}
       <div className="tx-field">
@@ -464,12 +515,8 @@ const MobileSheet = ({ onClose, children }) => {
   return children;
 };
 
-/* =============================================
-   EXPORT — otomatis memilih mobile vs desktop
-   ============================================= */
-const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false }) => {
-  const { dispatch, wallets, filter } = useTransactions();
-  const toast = useToast();
+/* Pembungkus form: layar penuh di mobile, modal di desktop */
+export const FormDialog = ({ isOpen, onClose, title, ...formProps }) => {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
   // Tampilan (sheet mobile vs modal desktop) hanya ditentukan saat form DIBUKA. Memutar HP ke
@@ -482,10 +529,36 @@ const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false })
     return () => window.removeEventListener('resize', handler);
   }, [isOpen]);
 
-  const handleSubmit = (payload) => {
+  if (isMobile) {
+    if (!isOpen) return null;
+    return (
+      <MobileSheet onClose={onClose}>
+        <TransactionForm {...formProps} onClose={onClose} title={title} isMobile />
+      </MobileSheet>
+    );
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+      <TransactionForm {...formProps} onClose={onClose} title={title} isMobile={false} />
+    </Modal>
+  );
+};
+
+const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false }) => {
+  const { dispatch, wallets, filter, today } = useTransactions();
+  const toast = useToast();
+
+  const handleSubmit = ({ day: _day, ...payload }, { repeat = false } = {}) => {
     const isUpdate = transaction && !isDuplicate;
     dispatch({ type: isUpdate ? 'UPDATE_TRANSACTION' : 'ADD_TRANSACTION', payload });
     const message = isUpdate ? 'Transaksi diperbarui' : isDuplicate ? 'Transaksi diduplikat' : 'Transaksi ditambahkan';
+    let suffix = '';
+    if (repeat) {
+      const day = dayOf(payload.date);
+      dispatch({ type: 'SAVE_RECURRING', payload: newRule({ ...payload, day }, today) });
+      suffix = `, berulang tiap tanggal ${day}`;
+    }
 
     // Kalau tanggalnya di luar periode yang sedang tampil, beri tahu & tawarkan pindah ke bulannya —
     // supaya tidak terlihat seperti angka Pemasukan/Pengeluaran "tidak berubah"
@@ -493,7 +566,7 @@ const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false })
       const d = parseISODate(payload.date);
       toast.show({
         type: 'info',
-        message: `${message} di ${monthLabelOf(payload.date)} — tidak tampil di periode ini`,
+        message: `${message} di ${monthLabelOf(payload.date)}${suffix} — tidak tampil di periode ini`,
         duration: 6000,
         actionText: 'Lihat',
         onAction: () => dispatch({
@@ -502,28 +575,23 @@ const TransactionModal = ({ isOpen, onClose, transaction, isDuplicate = false })
         }),
       });
     } else {
-      toast.success(message);
+      toast.success(message + suffix);
     }
   };
 
   const isEditing = !!transaction && !isDuplicate;
   const title = isDuplicate ? 'Duplikat transaksi' : isEditing ? 'Edit transaksi' : 'Transaksi baru';
 
-  const formProps = { transaction, isDuplicate, wallets, onSubmit: handleSubmit, onClose, title };
-
-  if (isMobile) {
-    if (!isOpen) return null;
-    return (
-      <MobileSheet onClose={onClose}>
-        <TransactionForm {...formProps} isMobile />
-      </MobileSheet>
-    );
-  }
-
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title}>
-      <TransactionForm {...formProps} isMobile={false} />
-    </Modal>
+    <FormDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      transaction={transaction}
+      isDuplicate={isDuplicate}
+      wallets={wallets}
+      onSubmit={handleSubmit}
+    />
   );
 };
 

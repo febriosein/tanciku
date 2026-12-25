@@ -107,6 +107,57 @@ test('anggaran: baca, atur, hapus, urungkan', () => {
   assert.deepEqual([undo(), app.state().budgets], [1, { food: 300_000, shopping: 700_000 }]);
 });
 
+test('transaksi berulang: buat, ubah, hapus, urungkan', () => {
+  const app = start({ recurring: [] });
+  assert.equal(app.run('get_recurring').message, 'Belum ada transaksi berulang.');
+  const card = app.prepare('save_recurring', { type: 'expense', amount: 186_000, category: 'entertainment', day: 5, note: 'Netflix' });
+  assert.deepEqual(card.lines.map(plain), ['Pengeluaran Rp 186.000 · Hiburan · Utama · “Netflix”', 'Tiap tanggal 5, mulai 5 Jan 2027']);
+  assert.equal(app.state().recurring.length, 0, 'belum ada yang berubah sebelum disetujui');
+  const added = card.apply();
+  const [{ id, next_date: next }] = app.run('get_recurring').recurring;
+  assert.equal(next, '2027-01-05');
+
+  const edited = app.prepare('save_recurring', { id, amount: 200_000, day: 20 }).apply();
+  assert.deepEqual([app.state().recurring[0].amount, app.state().recurring[0].nextDate], [200_000, '2027-01-20']);
+  app.dispatch({ type: 'SAVE_RECURRING', payload: { ...app.state().recurring[0], amount: 250_000 } });
+  assert.equal(edited.undo(), 1);
+  assert.deepEqual([app.state().recurring[0].amount, app.state().recurring[0].day, app.state().recurring[0].nextDate], [250_000, 5, '2027-01-05']);
+
+  const removed = app.prepare('delete_recurring', { id }).apply();
+  assert.equal(app.state().recurring.length, 0);
+  assert.deepEqual([removed.undo(), app.state().recurring.length, added.undo(), app.state().recurring.length], [1, 1, 1, 0]);
+});
+
+test('target tabungan: buat, tabung, ambil, urungkan', () => {
+  const app = start({ goals: [] });
+  const made = app.prepare('save_goal', { label: 'Laptop', target: 8_000_000, deadline: '2027-06-30' }).apply();
+  const [{ id }] = app.run('get_goals').goals;
+  const saved = app.prepare('add_goal_savings', { id, amount: 1_000_000 }).apply();
+  assert.equal(app.prepare('add_goal_savings', { id, amount: -2_000_000 }).ok, false, 'tidak bisa mengambil lebih dari yang terkumpul');
+  assert.deepEqual([app.run('get_goals').goals[0].saved, app.ctx().totalBalance], [1_000_000, 0]);
+  assert.equal(made.undo(), 0, 'target yang sudah berisi tabungan tidak ikut terhapus');
+  assert.equal(saved.undo(), 1);
+  app.prepare('save_goal', { id, deadline: '' }).apply();
+  assert.equal(app.state().goals[0].deadline, null);
+  assert.deepEqual([made.undo(), app.state().goals.length], [1, 0]);
+});
+
+test('transaksi berulang & target yang tidak valid ditolak', () => {
+  const app = start({ recurring: [], goals: [] });
+  const rule = (extra) => app.prepare('save_recurring', { type: 'expense', amount: 1000, category: 'food', day: 5, ...extra }).ok;
+  assert.deepEqual([rule({}), rule({ day: undefined }), rule({ day: 32 }), rule({ amount: 0 }), rule({ category: 'salary' }), rule({ wallet: 'entah' }), rule({ id: 'x' })], [true, false, false, false, false, false, false]);
+  const goal = (extra) => app.prepare('save_goal', { label: 'A', target: 1000, ...extra }).ok;
+  assert.deepEqual([goal({}), goal({ label: ' ' }), goal({ target: 0 }), goal({ deadline: '2026-12-16' }), goal({ id: 'x' })], [true, false, false, false, false]);
+});
+
+test('mengurungkan hapus dompet mengembalikan dompet transaksi berulangnya', () => {
+  const app = start({ wallets: [...WALLETS, BRI], recurring: [{ id: 'r', type: 'expense', category: 'bills', amount: 1000, note: '', wallet: 'bri', day: 5, nextDate: '2027-01-05' }] });
+  const { undo } = app.prepare('delete_wallet', { id: 'bri' }).apply();
+  assert.equal(app.state().recurring[0].wallet, 'cash');
+  undo();
+  assert.equal(app.state().recurring[0].wallet, 'bri');
+});
+
 test('ringkasan untuk AI memuat semua kategori dan jumlahnya cocok', () => {
   const categories = ['food', 'transport', 'shopping', 'bills', 'health', 'entertainment', 'education'];
   const app = start({ transactions: categories.map((category, i) => tx('expense', 10_000 * (i + 1), '2026-12-05', { category })) });

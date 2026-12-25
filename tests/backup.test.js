@@ -51,10 +51,11 @@ test('label waktu cadangan terakhir', () => {
 test('perubahan data terdeteksi; saldo hasil hitungan diabaikan', () => {
   const base = list(3);
   assert.equal(mark(base), mark(structuredClone(base), { wallets: WALLETS.map((w) => ({ ...w, balance: 999 })) }));
-  assert.equal(mark(base), mark(base, { budgets: {} }), 'cadangan sebelum ada fitur anggaran tidak dianggap berubah');
+  assert.equal(mark(base), mark(base, { budgets: {}, recurring: [], goals: [] }), 'cadangan sebelum ada fitur ini tidak dianggap berubah');
   const variants = [
     mark(base), mark([{ ...base[0], amount: 1 }, ...base.slice(1)]), mark([{ ...base[0], note: 'a' }, ...base.slice(1)]),
     mark(base, { wallets: [{ ...WALLETS[0], initialBalance: 9 }] }), mark(base, { profile: { name: 'Lain' } }), mark(base, { budgets: { food: 1 } }),
+    mark(base, { recurring: [{ id: 'a' }] }), mark(base, { goals: [{ id: 'a' }] }),
   ];
   assert.equal(new Set(variants).size, variants.length);
 });

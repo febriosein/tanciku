@@ -68,8 +68,8 @@ export const openApp = (data = {}) => {
     dispatch: (action) => current.dispatch(action),
     state: () => current.getLatestState(),
     ctx: () => {
-      const { transactions, wallets, budgets, profile } = current.getLatestState();
-      save({ transactions, wallets, budgets, profile });
+      const { transactions, wallets, budgets, recurring, goals, profile } = current.getLatestState();
+      save({ transactions, wallets, budgets, recurring, goals, profile });
       mount();
       return current;
     },

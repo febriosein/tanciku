@@ -20,14 +20,16 @@ npm run dev
 npm test
 ```
 
-Menguji hitungan uang, pergantian bulan/tahun, anggaran, cadangan, pembacaan nominal & tanggal, Asisten
+Menguji hitungan uang, pergantian bulan/tahun, anggaran, transaksi berulang, target tabungan, rekap,
+cadangan, pembacaan nominal & tanggal, Asisten
 (persetujuan & Urungkan), tampilan jawaban AI, dan proxy. Tidak menghubungi AI sungguhan. Jalankan sebelum
 setiap commit.
 
 ## Fitur AI
 
 - **Foto struk** dan **Suara** di form "Transaksi baru" — mengisi form otomatis, pengguna tetap menekan Simpan.
-- **Asisten** (menu Asisten) — tanya data keuangan, catat/ubah/hapus transaksi & dompet, atur anggaran, atur filter,
+- **Asisten** (menu Asisten) — tanya data keuangan, catat/ubah/hapus transaksi & dompet, atur anggaran, transaksi
+  berulang, dan target tabungan, atur filter,
   halaman, dan tema. Setiap perubahan data menunggu tombol **Setujui** dan bisa diurungkan.
 
 ### Cara kerjanya

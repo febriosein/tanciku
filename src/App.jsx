@@ -10,6 +10,7 @@ import ScrollToTop from './components/layout/ScrollToTop';
 import OfflineBanner from './components/ui/OfflineBanner';
 import DataLoadNotice from './components/ui/DataLoadNotice';
 import BudgetWatcher from './components/budget/BudgetWatcher';
+import RecurringRunner from './components/recurring/RecurringRunner';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import { Statistics, preloadParts } from './lazyParts';
@@ -65,6 +66,7 @@ const AppContent = () => {
               <OfflineBanner />
               <DataLoadNotice />
               <BudgetWatcher />
+              <RecurringRunner />
               <MobileTopBar />
               
               {/* Sidebar hanya untuk desktop; di mobile navigasi ada di nav bar bawah */}

@@ -15,7 +15,9 @@ import { getCategoryById } from '../utils/categories';
 import { formatCurrency, formatCompact } from '../utils/formatCurrency';
 import { formatMonthShort, parseISODate } from '../utils/formatDate';
 import { getChartTheme } from '../utils/chartTheme';
-import { getYearOptions } from '../utils/period';
+import { getYearOptions, monthLabelOf } from '../utils/period';
+import { monthRecap, recapMonths } from '../utils/recap';
+import RecapDetails from '../components/recap/RecapDetails';
 import './Statistics.css';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
@@ -65,6 +67,32 @@ const BreakdownColumn = ({ type, items, total, year, hiddenOnMobile }) => {
         </ul>
       )}
     </div>
+  );
+};
+
+// Rekap bulan yang sudah selesai (bulan berjalan belum bisa dibandingkan dengan adil)
+const RecapSection = ({ year }) => {
+  const { transactions, budgets, today } = useTransactions();
+  const [selected, setSelected] = useState(null);
+  const months = recapMonths(transactions, year, today);
+  if (!months.length) return null;
+  const key = months.includes(selected) ? selected : months[0];
+
+  return (
+    <section className="ui-card stats-card">
+      <div className="ui-section-header stats-card__header">
+        <h3 className="ui-section-title">Rekap bulanan</h3>
+        <select
+          className="ui-select stats-year__select"
+          value={key}
+          onChange={(e) => setSelected(e.target.value)}
+          aria-label="Bulan yang direkap"
+        >
+          {months.map((k) => <option key={k} value={k}>{monthLabelOf(`${k}-01`)}</option>)}
+        </select>
+      </div>
+      <RecapDetails recap={monthRecap(transactions, budgets, key)} />
+    </section>
   );
 };
 
@@ -264,6 +292,8 @@ const Statistics = () => {
             </div>
           </div>
         </div>
+
+        <RecapSection year={selectedYear} />
 
         {/* Arus kas 6 bulan */}
         <section className="ui-card stats-card">
