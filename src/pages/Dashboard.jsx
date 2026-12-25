@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTransactions } from '../context/TransactionContext';
 import Header from '../components/layout/Header';
 import TotalBalanceCard from '../components/dashboard/TotalBalanceCard';
 import SummaryCard from '../components/dashboard/SummaryCard';
-import DonutChart from '../components/dashboard/DonutChart';
 import BackupReminder from '../components/dashboard/BackupReminder';
-import LineChart from '../components/dashboard/LineChart';
+import { DonutChart, LineChart } from '../lazyParts';
 import TransactionList from '../components/transactions/TransactionList';
 import FilterBar from '../components/transactions/FilterBar';
 import BudgetCard from '../components/budget/BudgetCard';
@@ -164,7 +163,9 @@ const Dashboard = () => {
                 </span>
               </div>
             </div>
-            <LineChart />
+            <Suspense fallback={<div className="dashboard__chart-loading" />}>
+              <LineChart />
+            </Suspense>
           </section>
 
           <section className="ui-card">
@@ -177,7 +178,9 @@ const Dashboard = () => {
                 </button>
               )}
             </div>
-            <DonutChart />
+            <Suspense fallback={<div className="dashboard__chart-loading" />}>
+              <DonutChart />
+            </Suspense>
           </section>
         </div>
 

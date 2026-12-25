@@ -14,6 +14,16 @@ npm run dev
 > Bila folder proyek berada di jalur yang mengandung `&` (mis. `Proyek Coding & Video`),
 > `npm run dev` gagal di Windows. Jalankan langsung: `node node_modules/vite/bin/vite.js`.
 
+## Tes
+
+```bash
+npm test
+```
+
+Menguji hitungan uang, pergantian bulan/tahun, anggaran, cadangan, pembacaan nominal & tanggal, Asisten
+(persetujuan & Urungkan), tampilan jawaban AI, dan proxy. Tidak menghubungi AI sungguhan. Jalankan sebelum
+setiap commit.
+
 ## Fitur AI
 
 - **Foto struk** dan **Suara** di form "Transaksi baru" — mengisi form otomatis, pengguna tetap menekan Simpan.

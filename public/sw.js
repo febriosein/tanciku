@@ -1,5 +1,5 @@
 // Naikkan versi ini setiap strategi cache berubah: cache lama dihapus saat activate
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_NAME = `tanciku-pwa-${CACHE_VERSION}`;
 const STATIC_CACHE = `tanciku-static-${CACHE_VERSION}`;
 const FONT_CACHE = `tanciku-fonts-${CACHE_VERSION}`;
@@ -158,7 +158,9 @@ const handleStatic = async (event) => {
   const cached = await cache.match(event.request, MATCH);
 
   const network = fetch(event.request).then((response) => {
-    if (response.status === 200 && response.type === 'basic') {
+    // Halaman HTML yang dikirim sebagai pengganti file yang sudah tidak ada jangan ikut tersimpan
+    const isHtml = (response.headers.get('content-type') || '').includes('text/html');
+    if (response.status === 200 && response.type === 'basic' && !isHtml) {
       const copy = response.clone();
       event.waitUntil(
         cache.put(event.request, copy)

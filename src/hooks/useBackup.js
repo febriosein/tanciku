@@ -3,6 +3,7 @@ import { useTransactions } from '../context/TransactionContext';
 import { useToast } from '../context/ToastContext';
 import { todayISO } from '../utils/formatDate';
 import { saveJson } from '../utils/download';
+import { APP_VERSION } from '../utils/version';
 import {
   BACKUP_EVENT,
   BACKUP_KEY,
@@ -41,7 +42,7 @@ export const useBackup = () => {
     savingRef.current = true;
     try {
       const result = await saveJson(
-        { version: '1.3.0', exportedAt: new Date().toISOString(), profile, budgets, wallets, transactions },
+        { version: APP_VERSION, exportedAt: new Date().toISOString(), profile, budgets, wallets, transactions },
         `tanciku_backup_${todayISO()}.json`
       );
       if (result === 'cancelled') {

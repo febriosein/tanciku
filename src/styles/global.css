@@ -627,3 +627,14 @@ textarea.ui-input { height: auto; min-height: 80px; padding: 10px 12px; resize: 
 html {
   touch-action: manipulation;
 }
+
+/* Bagian yang gagal dimuat (LoadFailed) */
+.load-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--color-on-surface-variant);
+}

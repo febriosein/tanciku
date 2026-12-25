@@ -11,6 +11,9 @@
   gap: 16px;
 }
 
+/* Tempat grafik selama dimuat: tingginya sama, supaya halaman tidak melompat */
+.dashboard__chart-loading { height: 240px; }
+
 /* Dompet */
 .dashboard__wallets-section .ui-section-header {
   margin-bottom: 12px;

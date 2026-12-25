@@ -7,7 +7,6 @@ import WalletModal from '../components/wallets/WalletModal';
 import InstallGuideModal from '../components/pwa/InstallGuideModal';
 import AiSettings from '../components/ai/AiSettings';
 import { formatCurrency } from '../utils/formatCurrency';
-import { exportPDF } from '../utils/exportPDF';
 import { todayISO } from '../utils/formatDate';
 import { getFallbackWallet } from '../utils/wallets';
 import { normalizeTransactions, normalizeWallets, normalizeProfile } from '../utils/sanitize';
@@ -15,6 +14,8 @@ import { readQuarantine, quarantineCount, clearQuarantine, QUARANTINE_EVENT, QUA
 import { useHideBalance, HIDDEN_AMOUNT } from '../hooks/useHideBalance';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useBackup } from '../hooks/useBackup';
+import { usePdfExport } from '../hooks/usePdfExport';
+import { APP_COMMIT, APP_VERSION } from '../utils/version';
 import { BACKUP_INTERVALS, BACKUP_KEY, fingerprintOf, recordBackup, setBackupInterval } from '../utils/backup';
 import { downloadJson } from '../utils/download';
 import { hasBudgets, normalizeBudgets } from '../utils/budget';
@@ -100,18 +101,14 @@ const Settings = () => {
     setWalletToDelete(null);
   };
 
+  const { exportPdf, busy: pdfBusy } = usePdfExport();
   const handleExportPDF = () => {
-    try {
-      // Laporan seluruh waktu: total dihitung dari SEMUA transaksi (bukan filter aktif),
-      // baris diurutkan dari tanggal terbaru
-      const allSorted = [...transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-      const income = transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-      const expense = transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-      exportPDF(allSorted, { income, expense, balance: income - expense }, 'Laporan Lengkap Seluruh Waktu', profile, wallets);
-      toast.success('Laporan PDF berhasil diunduh!');
-    } catch {
-      toast.error('Gagal membuat dokumen PDF!');
-    }
+    // Laporan seluruh waktu: total dihitung dari SEMUA transaksi (bukan filter aktif),
+    // baris diurutkan dari tanggal terbaru
+    const allSorted = [...transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const income = transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const expense = transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    exportPdf(allSorted, { income, expense, balance: income - expense }, 'Laporan Lengkap Seluruh Waktu', profile, wallets);
   };
 
   const handleImportJSON = (e) => {
@@ -477,8 +474,8 @@ const Settings = () => {
                 <span className="settings-row__label">Laporan PDF</span>
                 <span className="settings-row__hint">Semua transaksi, siap cetak</span>
               </div>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleExportPDF}>
-                Unduh
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={handleExportPDF} disabled={pdfBusy}>
+                {pdfBusy ? 'Menyiapkan…' : 'Unduh'}
               </button>
             </div>
           </div>
@@ -553,7 +550,7 @@ const Settings = () => {
             <dl className="settings-info">
               <div className="settings-info__item">
                 <dt>Versi</dt>
-                <dd>v1.3.0 · PWA</dd>
+                <dd>v{APP_VERSION}{APP_COMMIT ? ` (${APP_COMMIT})` : ''}</dd>
               </div>
               <div className="settings-info__item">
                 <dt>Penyimpanan</dt>

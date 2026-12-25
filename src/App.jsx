@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { TransactionProvider } from './context/TransactionContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -12,7 +12,7 @@ import DataLoadNotice from './components/ui/DataLoadNotice';
 import BudgetWatcher from './components/budget/BudgetWatcher';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
-import Statistics from './pages/Statistics';
+import { Statistics, preloadParts } from './lazyParts';
 import Settings from './pages/Settings';
 import Assistant from './pages/Assistant';
 import AssistantProvider from './ai/assistant/AssistantProvider';
@@ -33,6 +33,11 @@ const checkIsFirstTime = () => {
 
 const AppContent = () => {
   const [isFirstTime, setIsFirstTime] = useState(checkIsFirstTime);
+
+  useEffect(() => {
+    const timer = setTimeout(preloadParts, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Layar onboarding untuk pengguna baru
   if (isFirstTime) {
@@ -70,7 +75,7 @@ const AppContent = () => {
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/transactions" element={<Transactions />} />
-                    <Route path="/statistics" element={<Statistics />} />
+                    <Route path="/statistics" element={<Suspense fallback={null}><Statistics /></Suspense>} />
                     <Route path="/assistant" element={<Assistant />} />
                     <Route path="/settings" element={<Settings />} />
                   </Routes>

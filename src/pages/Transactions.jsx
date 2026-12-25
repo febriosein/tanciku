@@ -6,9 +6,9 @@ import TransactionModal from '../components/transactions/TransactionModal';
 import { useTransactions } from '../context/TransactionContext';
 import { useToast } from '../context/ToastContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { usePdfExport } from '../hooks/usePdfExport';
 import { getCategoryById } from '../utils/categories';
 import { exportCSV } from '../utils/exportCSV';
-import { exportPDF } from '../utils/exportPDF';
 import { formatCurrency, formatCompact } from '../utils/formatCurrency';
 import { formatMonthLabel, formatRangeLabel, parseISODate, todayISO } from '../utils/formatDate';
 import './Transactions.css';
@@ -160,14 +160,8 @@ const Transactions = () => {
     toast.success('Data CSV berhasil diunduh!');
   };
 
-  const handleExportPDF = () => {
-    try {
-      exportPDF(filteredTransactions, summary, filterDesc, profile, wallets);
-      toast.success('Laporan PDF berhasil diunduh!');
-    } catch {
-      toast.error('Gagal membuat dokumen PDF!');
-    }
-  };
+  const { exportPdf, busy: pdfBusy } = usePdfExport();
+  const handleExportPDF = () => exportPdf(filteredTransactions, summary, filterDesc, profile, wallets);
 
   const handleSortChange = (e) => {
     dispatch({ type: 'SET_FILTER', payload: { sortBy: e.target.value } });
@@ -308,6 +302,7 @@ const Transactions = () => {
                 type="button"
                 className="ui-btn ui-btn--secondary ui-btn--sm"
                 onClick={handleExportPDF}
+                disabled={pdfBusy}
                 title="Unduh laporan PDF"
                 aria-label="Unduh laporan PDF"
                 id="btn-export-pdf"
